@@ -1,0 +1,14 @@
+[20-Nov-2026 09:19:19 UTC] PHP Fatal error:  Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.2.0". You are running 8.1.34. in /home/youthits/rcb.com.bd/vendor/composer/platform_check.php:22
+Stack trace:
+#0 /home/youthits/rcb.com.bd/vendor/composer/autoload_real.php(25): require()
+#1 /home/youthits/rcb.com.bd/vendor/autoload.php(22): ComposerAutoloaderInit37b64e25f9dbadbf1369cb08776ca1bd::getLoader()
+#2 /home/youthits/rcb.com.bd/public/index.php(12): require('/home/youthits/...')
+#3 {main}
+  thrown in /home/youthits/rcb.com.bd/vendor/composer/platform_check.php on line 22
+[20-Nov-2026 09:19:23 UTC] PHP Fatal error:  Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.2.0". You are running 8.1.34. in /home/youthits/rcb.com.bd/vendor/composer/platform_check.php:22
+Stack trace:
+#0 /home/youthits/rcb.com.bd/vendor/composer/autoload_real.php(25): require()
+#1 /home/youthits/rcb.com.bd/vendor/autoload.php(22): ComposerAutoloaderInit37b64e25f9dbadbf1369cb08776ca1bd::getLoader()
+#2 /home/youthits/rcb.com.bd/public/index.php(12): require('/home/youthits/...')
+#3 {main}
+  thrown in /home/youthits/rcb.com.bd/vendor/composer/platform_check.php on line 22
