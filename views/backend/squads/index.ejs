@@ -48,17 +48,17 @@
         </div>
     </div>
 
-    <div class="apl-scroll" style="overflow-x: visible;">
-        <table style="width:100%; table-layout: fixed;">
+    <div class="apl-scroll sqd-scroll-responsive">
+        <table class="sqd-table">
             <thead>
                 <tr>
                     <th style="width:46px;">#</th>
-                    <th style="width:74px;"><%= t('site.admin.match_no') %></th>
-                    <th style="width:16%;"><%= t('site.admin.tournament') %></th>
-                    <th style="width:26%;"><%= t('site.admin.match_name') %></th>
-                    <th style="width:28%;"><%= t('site.admin.teams') %></th>
-                    <th style="width:105px;"><%= t('site.admin.status') %></th>
-                    <th style="width:88px;"><%= t('site.admin.action') %></th>
+                    <th style="width:82px;"><%= t('site.admin.match_no') %></th>
+                    <th><%= t('site.admin.tournament') %></th>
+                    <th><%= t('site.admin.match_name') %></th>
+                    <th><%= t('site.admin.teams') %></th>
+                    <th class="sqd-status-col"><%= t('site.admin.status') %></th>
+                    <th class="sqd-act-col"><%= t('site.admin.action') %></th>
                 </tr>
             </thead>
             <tbody id="sqdTableBody">
@@ -68,32 +68,34 @@
                       const matchNo = match.match_number ? String(match.match_number).padStart(4, '0') : '—';
                     %>
                         <tr>
-                            <td><%= matches.firstItem + idx %></td>
-                            <td><span class="apl-match-no"><%= matchNo %></span></td>
-                            <td class="apl-muted" style="word-break:break-word;"><%= row.tournamentName || '—' %></td>
-                            <td style="word-break:break-word;">
-                                <div class="apl-match-name" style="white-space:normal;"><%= match.match_name || ('RCB vs ' + row.oppName) %></div>
+                            <td data-label="#"><span><%= matches.firstItem + idx %></span></td>
+                            <td data-label="<%= t('site.admin.match_no') %>"><span class="apl-match-no"><%= matchNo %></span></td>
+                            <td data-label="<%= t('site.admin.tournament') %>" class="apl-muted"><%= row.tournamentName || '—' %></td>
+                            <td data-label="<%= t('site.admin.match_name') %>">
+                                <div class="apl-match-name"><%= match.match_name || ('RCB vs ' + row.oppName) %></div>
                             </td>
-                            <td>
-                                <div class="apl-team-col" style="white-space:normal;">
+                            <td data-label="<%= t('site.admin.teams') %>">
+                                <div class="apl-team-col">
                                     <a href="/admin/squads/<%= match.id %>/edit?team=rcb" class="apl-team-name apl-team-link" title="Edit Real Challenger Boys Squad">RCB</a>
                                     <span class="apl-vs-badge">VS</span>
                                     <a href="/admin/squads/<%= match.id %>/edit?team=opponent" class="apl-team-name apl-team-link" title="Edit <%= row.oppName %> Squad"><%= row.oppName %></a>
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="<%= t('site.admin.status') %>" class="sqd-status-cell">
                                 <span class="apl-status-badge <%= match.status %>">
                                     <span class="status-dot <%= match.status %>"></span><%= match.status.charAt(0).toUpperCase() + match.status.slice(1) %>
                                 </span>
                             </td>
-                            <td>
+                            <td data-label="<%= t('site.admin.action') %>" class="sqd-act-cell">
                                 <div class="apl-acts">
                                     <a href="/admin/squads/<%= match.id %>/edit" class="apl-act apl-act-edit" title="<%= t('site.admin.edit_squad') %>">
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1"/><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z"/><path d="M16 5l3 3"/></svg>
+                                        <span class="apl-act-btn-label"><%= t('site.admin.edit') %></span>
                                     </a>
                                     <form method="POST" action="/admin/squads/<%= match.id %>/delete" class="apl-act-form" onsubmit="return confirm(<%- JSON.stringify(t('site.admin.squad_delete_confirm')) %>)">
                                         <button type="submit" class="apl-act apl-act-delete" title="<%= t('site.admin.delete') %>">
                                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+                                            <span class="apl-act-btn-label"><%= t('site.admin.delete') %></span>
                                         </button>
                                     </form>
                                 </div>
