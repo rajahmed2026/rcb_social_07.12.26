@@ -12,7 +12,7 @@
         <div class="li-summary">
             <div class="li-summary-item">
                 <strong><%= typeof liveCount !== 'undefined' ? liveCount : 0 %></strong>
-                <span><%= t('site.live_score.live') %></span>
+                <span><%= t('site.live_score.status_live') %></span>
             </div>
             <div class="li-summary-item">
                 <strong><%= typeof upcomingCount !== 'undefined' ? upcomingCount : matches.total %></strong>
@@ -26,7 +26,7 @@
             <% for (const row of matches.items) {
               const match = row.match;
               const isLive = match.status === 'live';
-              const matchNo = match.match_number ? String(match.match_number).padStart(4, '0') : String(match.id).padStart(4, '0');
+              const matchNo = match.match_number ?? match.id;
               const oppInitials = String(row.oppName || 'OP').trim().slice(0, 2).toUpperCase();
               const oppFirst = row.firstSide === 'opponent';
             %>
@@ -34,7 +34,7 @@
                     <div class="li-match-main">
                         <div class="li-matchno">
                             <small><%= t('site.live_score.match') %></small>
-                            <strong>#<%= matchNo %></strong>
+                            <strong><%= matchNo %></strong>
                         </div>
                         <div class="li-teams">
                             <% if (oppFirst) { %>
@@ -49,12 +49,12 @@
                                 <span class="li-vs">VS</span>
                                 <div class="li-team li-team-opponent">
                                     <img src="<%= rcbLogo %>" alt="<%= rcbFullName %>">
-                                    <span><%= rcbShortName || 'RCB' %></span>
+                                    <span><%= rcbFullName %></span>
                                 </div>
                             <% } else { %>
                                 <div class="li-team">
                                     <img src="<%= rcbLogo %>" alt="<%= rcbFullName %>">
-                                    <span><%= rcbShortName || 'RCB' %></span>
+                                    <span><%= rcbFullName %></span>
                                 </div>
                                 <span class="li-vs">VS</span>
                                 <div class="li-team li-team-opponent">
@@ -70,13 +70,10 @@
                     </div>
 
                     <div class="li-meta">
-                        <span class="li-pill <%= isLive ? 'live' : '' %>">
+                        <span class="li-pill <%= isLive ? 'live' : 'upcoming' %>">
                             <%= isLive ? t('site.live_score.status_live') : t('site.live_score.status_upcoming') %>
                         </span>
                         <span><i class="far fa-calendar"></i> <%= formatDate(match.match_date, 'd M Y', 'en') %></span>
-                        <% if (match.match_time || match.match_date) { %>
-                            <span><i class="far fa-clock"></i> <%= match.match_time || formatDate(match.match_date, 'h:i A', 'en') %></span>
-                        <% } %>
                         <% if (match.venue) { %>
                             <span><i class="fas fa-map-marker-alt"></i> <%= match.venue %></span>
                         <% } %>
@@ -86,10 +83,6 @@
                         <a class="li-btn <%= isLive ? 'live' : '' %>" href="/admin/scoreboards/<%= match.id %>/edit?team=summary">
                             <i class="fas fa-broadcast-tower"></i>
                             <%= isLive ? t('site.live_score.continue_scoring') : t('site.live_score.open_console') %>
-                        </a>
-                        <a class="li-btn li-btn-secondary" href="/live-score/<%= encodeURIComponent(store.getScoreboardRouteKey(match)) %>" target="_blank" rel="noopener">
-                            <i class="fas fa-external-link-alt"></i>
-                            <%= t('site.live_score.view_website') %>
                         </a>
                     </div>
                 </article>

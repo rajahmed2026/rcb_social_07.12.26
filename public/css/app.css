@@ -4479,10 +4479,15 @@ a.pgal-page-btn:hover, a.pgal-page-num:hover { background: #eff6ff; color: var(-
 }
 .live-score-index .li-meta > span:not(.li-pill) { overflow-wrap: anywhere; }
 .live-score-index .li-pill {
-    padding: .2rem .5rem;
+    padding: .22rem .62rem;
     background: #eef4ff;
     color: #355789;
-    font-size: .61rem;
+    font-size: .68rem;
+}
+.live-score-index .li-pill.upcoming {
+    border: 1px solid #f5dfa2;
+    background: #fef7e0;
+    color: #9a6700;
 }
 .live-score-index .li-pill.live {
     border-color: #fecaca;
@@ -4498,14 +4503,14 @@ a.pgal-page-btn:hover, a.pgal-page-num:hover { background: #eff6ff; color: var(-
 }
 .live-score-index .li-btn {
     min-width: 0;
-    min-height: 31px;
+    min-height: 36px;
     justify-content: center;
-    gap: .35rem;
-    padding: .36rem .55rem;
-    border-radius: 9px;
+    gap: .4rem;
+    padding: .45rem .9rem;
+    border-radius: 10px;
     background: linear-gradient(135deg, #1d4ed8, #173f91);
     box-shadow: 0 4px 10px rgba(29,78,216,.13);
-    font-size: .68rem;
+    font-size: .76rem;
     white-space: nowrap;
 }
 .live-score-index .li-btn.live {

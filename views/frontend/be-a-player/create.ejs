@@ -9,7 +9,7 @@
     : (phoneDigits.length > 4 ? `${phoneDigits.slice(0, 4)} ${phoneDigits.slice(4)}` : phoneDigits);
   const oldVal = (key, fallback = '') => (old && old[key] !== undefined && old[key] !== null ? String(old[key]) : fallback);
 %>
-<%- include('../../partials/header', { pageTitle: t('site.be_a_player'), fullTitle: 'Player Registration | RCB' }) %>
+<%- include('../../partials/header', { pageTitle: t('site.be_a_player') }) %>
     <section class="pr-section">
         <div class="pr-blob pr-blob-1" aria-hidden="true"></div>
         <div class="pr-blob pr-blob-2" aria-hidden="true"></div>

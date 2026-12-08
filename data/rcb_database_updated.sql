@@ -7514,7 +7514,7 @@ CREATE TABLE `site_settings` (
 --
 
 INSERT INTO `site_settings` (`id`, `key`, `value`, `created_at`, `updated_at`) VALUES
-(1, 'site_name', 'R.C.B', NOW(), NOW()),
+(1, 'site_name', 'REAL CHALLENGER BOYS (RCB)', NOW(), NOW()),
 (2, 'contact_location', 'East Shewrapara, Begum Rokeya Sarani, Mirpur, Dhaka - 1216; Bangladesh', NOW(), NOW()),
 (3, 'contact_phone', '01674297522', NOW(), NOW()),
 (4, 'contact_email', 'info@rcb.com.bd', NOW(), NOW()),

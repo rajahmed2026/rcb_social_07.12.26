@@ -1049,8 +1049,8 @@ router.get('/live-scoring', (req, res) => {
     .sort(
       (a, b) =>
         (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) ||
-        String(a.match_date ?? '').localeCompare(String(b.match_date ?? '')) ||
-        (a.match_number ?? 0) - (b.match_number ?? 0),
+        String(b.match_date ?? '').localeCompare(String(a.match_date ?? '')) ||
+        (b.match_number ?? b.id) - (a.match_number ?? a.id),
     )
     .map((match) => {
       const oppTeam = store.getMatchOpponentTeam(match);
