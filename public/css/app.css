@@ -105,6 +105,7 @@ img { max-width: 100%; display: block; }
 .social-tw { color: var(--sky); }
 .social-ig { color: var(--pink); }
 .social-yt { color: var(--red); }
+.social-li { color: #0a66c2; }
 
 /* ================= Header main ================= */
 .header-row { border-bottom: 1px solid var(--border); background: rgba(255,255,255,.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); position: relative; z-index: 60; }
@@ -492,6 +493,7 @@ a.home-live-card { text-decoration: none; }
 .social-circle.tw { background: #38bdf8; }
 .social-circle.ig { background: linear-gradient(to top right, #fbbf24, #ec4899, #0284c7); }
 .social-circle.yt { background: #dc2626; }
+.social-circle.li { background: #0a66c2; }
 .footer-bottom { border-top: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.2); padding: 1rem 0; text-align: center; font-size: .875rem; backdrop-filter: blur(8px); position: relative; }
 .footer-dot { margin: 0 .5rem; color: rgba(255,255,255,.4); }
 .footer-credit { color: #93c5fd; font-weight: 500; }

@@ -1,0 +1,113 @@
+<%- include('../partials/layout-start', { pageTitle: t('site.admin.edit_scoreboard'), activeRoute: 'admin.scoreboards.edit' }) %>
+
+<div class="apl-head">
+    <h2 class="apl-title"><i class="fas fa-edit apl-title-ico"></i> <%= t('site.admin.edit_scoreboard') %></h2>
+    <nav>
+        <ol class="apl-crumb">
+            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
+            <li><a class="apl-crumb-link" href="/admin/scoreboards"><%= t('site.admin.scoreboard') %> /</a></li>
+            <li class="apl-crumb-current"><%= t('site.admin.edit') %></li>
+        </ol>
+    </nav>
+</div>
+
+<div class="apl-tabs-row">
+    <div class="apl-tabs">
+        <a href="/admin/scoreboards" class="apl-tab"><i class="fas fa-list"></i> <%= t('site.admin.manage_scoreboards') %></a>
+        <a href="/admin/scoreboards/<%= match.id %>/edit?team=rcb" class="apl-tab <%= side === 'rcb' ? 'active' : '' %>">RCB</a>
+        <a href="/admin/scoreboards/<%= match.id %>/edit?team=opponent" class="apl-tab <%= side === 'opponent' ? 'active' : '' %>"><%= oppName %></a>
+        <a href="/admin/scoreboards/<%= match.id %>/edit?team=summary" class="apl-tab <%= side === 'summary' ? 'active' : '' %>"><%= t('site.admin.match_result') %></a>
+    </div>
+    <a href="/scoreboard/<%= encodeURIComponent(store.getScoreboardRouteKey(match)) %>" target="_blank" class="apl-exportbtn">
+        <i class="fas fa-external-link-alt"></i> <%= t('site.admin.view') %>
+    </a>
+</div>
+
+<form method="POST" action="/admin/scoreboards/<%= match.id %>" class="apf-card">
+    <input type="hidden" name="side" value="<%= side %>">
+
+    <div class="apf-heading"><i class="fas fa-info-circle"></i> <%= match.match_name || ('RCB vs ' + oppName) %> — <%= formatDate(match.match_date, 'd M Y', 'en') %></div>
+
+    <div class="scb-info-box">
+        <i class="fas fa-users"></i>
+        <span class="scb-info-text">
+            <strong>Real Challenger Boys</strong> (<%= match.rcb_score || '—' %>, <%= match.rcb_overs || '0' %> ov) &bull;
+            <strong><%= oppName %></strong> (<%= match.opponent_score || '—' %>, <%= match.opponent_overs || '0' %> ov) &bull;
+            <strong><%= t('site.admin.venue') %>:</strong> <%= match.venue || 'TBD' %>
+        </span>
+    </div>
+
+    <div class="apf-row">
+        <div class="apf-group">
+            <label>RCB Score (Runs-Wickets)</label>
+            <input type="text" name="rcb_score" value="<%= match.rcb_score || '' %>" placeholder="e.g. 142-6">
+        </div>
+        <div class="apf-group">
+            <label>RCB Overs</label>
+            <input type="text" name="rcb_overs" value="<%= match.rcb_overs || '' %>" placeholder="e.g. 15.0">
+        </div>
+    </div>
+
+    <div class="apf-row">
+        <div class="apf-group">
+            <label><%= oppName %> Score (Runs-Wickets)</label>
+            <input type="text" name="opponent_score" value="<%= match.opponent_score || '' %>" placeholder="e.g. 135-8">
+        </div>
+        <div class="apf-group">
+            <label><%= oppName %> Overs</label>
+            <input type="text" name="opponent_overs" value="<%= match.opponent_overs || '' %>" placeholder="e.g. 15.0">
+        </div>
+    </div>
+
+    <div class="apf-row apf-row-3">
+        <div class="apf-group">
+            <label><%= t('site.admin.toss_won_by') %></label>
+            <select name="toss_winner_id">
+                <option value=""><%= t('site.admin.select_team') %></option>
+                <% if (rcbTeam) { %>
+                    <option value="<%= rcbTeam.id %>" <%= Number(match.toss_winner_id) === rcbTeam.id ? 'selected' : '' %>><%= rcbTeam.name %></option>
+                <% } %>
+                <% if (oppTeam) { %>
+                    <option value="<%= oppTeam.id %>" <%= Number(match.toss_winner_id) === oppTeam.id ? 'selected' : '' %>><%= oppName %></option>
+                <% } %>
+            </select>
+        </div>
+        <div class="apf-group">
+            <label><%= t('site.admin.elected_to') %></label>
+            <select name="toss_elected">
+                <option value=""><%= t('site.admin.select_one') %></option>
+                <option value="bat" <%= match.toss_elected === 'bat' ? 'selected' : '' %>><%= t('site.admin.bat') %></option>
+                <option value="bowl" <%= match.toss_elected === 'bowl' ? 'selected' : '' %>><%= t('site.admin.bowl') %></option>
+            </select>
+        </div>
+        <div class="apf-group">
+            <label><%= t('site.admin.status') %></label>
+            <select name="status">
+                <option value="upcoming" <%= match.status === 'upcoming' ? 'selected' : '' %>><%= t('site.admin.upcoming') %></option>
+                <option value="live" <%= match.status === 'live' ? 'selected' : '' %>><%= t('site.admin.live') %></option>
+                <option value="completed" <%= match.status === 'completed' ? 'selected' : '' %>><%= t('site.admin.completed') %></option>
+            </select>
+        </div>
+    </div>
+
+    <div class="apf-row">
+        <div class="apf-group">
+            <label><%= t('site.admin.match_result') %></label>
+            <input type="text" name="result_text" value="<%= match.result_text || '' %>" placeholder="e.g. Real Challenger Boys won by 12 runs">
+        </div>
+        <div class="apf-group">
+            <label>First Batting Side</label>
+            <select name="first_team_side">
+                <option value="rcb" <%= store.getFirstBattingSide(match) === 'rcb' ? 'selected' : '' %>>Real Challenger Boys (1st)</option>
+                <option value="opponent" <%= store.getFirstBattingSide(match) === 'opponent' ? 'selected' : '' %>><%= oppName %> (1st)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="apf-actions">
+        <a href="/admin/scoreboards" class="apf-cancel"><i class="fas fa-arrow-left"></i> <%= t('site.admin.cancel') %></a>
+        <button type="submit" class="apf-submit"><i class="fas fa-save"></i> <%= t('site.admin.save') %></button>
+    </div>
+</form>
+
+<%- include('../partials/layout-end') %>

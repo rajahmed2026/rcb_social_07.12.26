@@ -1,0 +1,76 @@
+<%
+  const isEdit = Boolean(team && team.id);
+  const pageTitleText = isEdit ? (t('site.admin.edit') + ' — ' + team.name) : t('site.admin.add_team');
+%>
+<%- include('../partials/layout-start', { pageTitle: pageTitleText, activeRoute: isEdit ? 'admin.teams.edit' : 'admin.teams.create' }) %>
+
+<div class="apl-head">
+    <h2 class="apl-title"><i class="fas fa-shield-alt apl-title-ico"></i> <%= isEdit ? t('site.admin.edit') : t('site.admin.add_team') %></h2>
+    <nav>
+        <ol class="apl-crumb">
+            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
+            <li><a class="apl-crumb-link" href="/admin/teams"><%= t('site.admin.total_teams') %> /</a></li>
+            <li class="apl-crumb-current"><%= isEdit ? t('site.admin.edit') : t('site.admin.add_team') %></li>
+        </ol>
+    </nav>
+</div>
+
+<div class="apl-tabs-row">
+    <div class="apl-tabs">
+        <a href="/admin/teams" class="apl-tab">
+            <i class="fas fa-list"></i> <%= t('site.admin.manage_teams') %>
+        </a>
+        <a href="/admin/teams/create" class="apl-tab <%= !isEdit ? 'active' : '' %>">
+            <i class="fas fa-plus-circle"></i> <%= t('site.admin.add_team') %>
+        </a>
+    </div>
+</div>
+
+<form method="POST" id="teamForm" action="<%= isEdit ? ('/admin/teams/' + team.id) : '/admin/teams' %>" class="apf-card">
+    <h3 class="apf-card-title"><i class="fas fa-info-circle apf-title-ico"></i> <%= t('site.admin.team_information') %></h3>
+
+    <div class="apf-row">
+        <div class="apf-group">
+            <label><%= t('site.admin.name_en') %> <span class="apf-required">*</span></label>
+            <input type="text" name="name" id="name" value="<%= team ? team.name : '' %>" placeholder="e.g., Dhaka Tigers" required>
+        </div>
+        <div class="apf-group">
+            <label><%= t('site.admin.name_bn') %></label>
+            <input type="text" name="name_bn" id="name_bn" value="<%= team ? (team.name_bn || '') : '' %>" placeholder="ঢাকা টাইগার্স">
+        </div>
+    </div>
+
+    <div class="apf-row">
+        <div class="apf-group">
+            <label><%= t('site.admin.short_name') %></label>
+            <input type="text" name="short_name" maxlength="20" value="<%= team ? (team.short_name || '') : '' %>" placeholder="e.g., RCB">
+        </div>
+        <div class="apf-group">
+            <label><%= t('site.admin.short_name_bn') %></label>
+            <input type="text" name="short_name_bn" maxlength="20" value="<%= team ? (team.short_name_bn || '') : '' %>" placeholder="আরসিবি">
+        </div>
+        <div class="apf-group">
+            <label><%= t('site.admin.location') %></label>
+            <input type="text" name="location" value="<%= team ? (team.location || '') : '' %>" placeholder="Dhaka">
+        </div>
+    </div>
+
+    <div class="apf-row">
+        <div class="apf-group">
+            <label><%= t('site.admin.status') %></label>
+            <%- include('../partials/status-control', {
+                statusName: 'status',
+                statusId: 'teamStatus',
+                statusActive: team ? Boolean(normalizeBool(team.status)) : true,
+            }) %>
+        </div>
+    </div>
+
+    <div class="apf-actions">
+        <a href="/admin/teams" class="apf-cancel"><i class="fas fa-arrow-left"></i> <%= t('site.admin.cancel') %></a>
+        <button type="reset" class="apf-reset"><i class="fas fa-undo-alt"></i> <%= t('site.admin.reset') %></button>
+        <button type="submit" class="apf-submit"><i class="fas fa-save"></i> <%= t('site.admin.save_team') %></button>
+    </div>
+</form>
+
+<%- include('../partials/layout-end') %>

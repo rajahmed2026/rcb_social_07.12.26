@@ -1,0 +1,83 @@
+<%- include('../partials/layout-start', { pageTitle: t('site.admin.applications'), activeRoute: 'admin.applications.index' }) %>
+
+<div class="apl-head">
+    <h2 class="apl-title"><i class="fas fa-user-plus apl-title-ico"></i> <%= t('site.admin.applications') %></h2>
+    <nav>
+        <ol class="apl-crumb">
+            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
+            <li class="apl-crumb-current"><%= t('site.admin.applications') %></li>
+        </ol>
+    </nav>
+</div>
+
+<div class="apl-tabs-row">
+    <div class="apl-tabs">
+        <a href="/admin/applications" class="apl-tab active"><i class="fas fa-list"></i> <%= t('site.admin.manage_registrations') %></a>
+        <a href="/be-a-player" target="_blank" class="apl-tab"><i class="fas fa-external-link-alt"></i> <%= t('site.admin.registration_form') %></a>
+    </div>
+    <div class="apl-tabs-actions">
+        <a href="/admin/applications/export" class="apl-exportbtn"><i class="fas fa-download"></i> <%= t('site.admin.export_excel') %></a>
+    </div>
+</div>
+
+<div class="apl-card">
+    <div class="apl-filter-row">
+        <div class="apl-filters">
+            <label for="regLimit" class="apl-label"><%= t('site.admin.show') %></label>
+            <select id="regLimit" class="apl-entries-select">
+                <% for (const opt of [10, 25, 50, 100]) { %>
+                    <option value="<%= opt %>" <%= Number(filterLimit) === opt ? 'selected' : '' %>><%= opt %></option>
+                <% } %>
+            </select>
+            <span class="apl-label"><%= t('site.admin.entries') %></span>
+        </div>
+        <div class="apl-search-wrap">
+            <i class="fas fa-search"></i>
+            <input type="search" id="regSearch" class="apl-search-input" placeholder="<%= t('site.admin.search_name_phone_email') %>" value="<%= filterSearch %>">
+        </div>
+    </div>
+
+    <div class="apl-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th><%= t('site.admin.name_en') %></th>
+                    <th><%= t('site.admin.phone') %></th>
+                    <th><%= t('site.admin.email') %></th>
+                    <th><%= t('site.admin.playing_role') %></th>
+                    <th><%= t('site.admin.date') %></th>
+                    <th><%= t('site.admin.action') %></th>
+                </tr>
+            </thead>
+            <tbody id="regTableBody">
+                <% if (applications.items.length) { %>
+                    <% applications.items.forEach((app, idx) => { %>
+                        <tr>
+                            <td><%= applications.firstItem + idx %></td>
+                            <td><div class="apl-pname"><%= app.name %></div></td>
+                            <td class="apl-muted"><%= app.phone %></td>
+                            <td class="apl-muted"><%= app.email || '—' %></td>
+                            <td><span class="apl-role-badge"><%= app.preferred_role || '—' %></span></td>
+                            <td class="apl-muted"><%= app.created_at ? formatDate(app.created_at, 'd M Y', 'en') : '—' %></td>
+                            <td>
+                                <form method="POST" action="/admin/applications/<%= app.id %>/delete" class="apl-act-form" onsubmit="return confirm(<%- JSON.stringify(t('site.admin.delete_confirm')) %>)">
+                                    <button type="submit" class="apl-act apl-act-delete" title="<%= t('site.admin.delete') %>">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    <% }) %>
+                <% } else { %>
+                    <tr><td colspan="7" class="apl-empty"><i class="fas fa-user-plus"></i><p><%= t('site.admin.no_registrations') %></p></td></tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+    <div class="apl-foot">
+        <div id="regPaginationNav"><%- include('../partials/pagination', { paginator: applications }) %></div>
+    </div>
+</div>
+
+<%- include('../partials/layout-end') %>

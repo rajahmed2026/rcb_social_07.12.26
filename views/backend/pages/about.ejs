@@ -1,0 +1,50 @@
+<%- include('../partials/layout-start', { pageTitle: t('site.admin.about_page'), activeRoute: 'admin.pages.about.edit' }) %>
+
+<div class="apl-head">
+    <h2 class="apl-title"><i class="fas fa-info-circle apl-title-ico"></i> <%= t('site.admin.about_page') %></h2>
+    <nav>
+        <ol class="apl-crumb">
+            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
+            <li class="apl-crumb-current"><%= t('site.admin.about_page') %></li>
+        </ol>
+    </nav>
+</div>
+
+<div class="apl-tabs-row">
+    <div class="apl-tabs">
+        <a href="/admin/pages/about" class="apl-tab active"><i class="fas fa-pen-to-square"></i> <%= t('site.admin.edit') %></a>
+    </div>
+    <div class="apl-tabs-actions">
+        <a href="/about" target="_blank" class="apl-exportbtn"><i class="fas fa-arrow-up-right-from-square"></i> <%= t('site.admin.view_page') %></a>
+    </div>
+</div>
+
+<form method="POST" action="/admin/pages/about">
+    <div class="apf-card">
+        <h3 class="apf-heading"><i class="fas fa-circle-info apf-heading-ico"></i> <%= t('site.admin.about_page') %></h3>
+        <% for (const sec of sections) { %>
+            <div class="apf-row">
+                <div class="apf-group">
+                    <label><%= sec.label %> (EN)</label>
+                    <textarea name="<%= sec.key %>" rows="<%= sec.rows %>"><%= sec.en %></textarea>
+                </div>
+                <div class="apf-group">
+                    <label><%= sec.label %> (BN)</label>
+                    <textarea name="<%= sec.key %>_bn" rows="<%= sec.rows %>"><%= sec.bn %></textarea>
+                </div>
+            </div>
+        <% } %>
+        <div class="apf-row">
+            <div class="apf-group">
+                <label><%= t('site.about.since') %></label>
+                <input type="text" name="about_since" value="<%= since %>">
+            </div>
+        </div>
+        <div class="apf-actions">
+            <a href="/admin" class="apf-cancel"><i class="fas fa-arrow-left"></i> <%= t('site.admin.cancel') %></a>
+            <button type="submit" class="apf-submit"><i class="fas fa-save"></i> <%= t('site.admin.save') %></button>
+        </div>
+    </div>
+</form>
+
+<%- include('../partials/layout-end') %>

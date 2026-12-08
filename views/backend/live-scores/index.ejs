@@ -1,0 +1,49 @@
+<%- include('../partials/layout-start', { pageTitle: t('site.live_score.admin_title'), activeRoute: 'admin.live_scoring.index' }) %>
+
+<div class="apl-head">
+    <h2 class="apl-title"><i class="fas fa-broadcast-tower apl-title-ico"></i> <%= t('site.live_score.admin_title') %></h2>
+    <nav>
+        <ol class="apl-crumb">
+            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
+            <li class="apl-crumb-current"><%= t('site.live_score.admin_title') %></li>
+        </ol>
+    </nav>
+</div>
+
+<div class="li-grid">
+    <% if (matches.items.length) { %>
+        <% for (const row of matches.items) {
+          const match = row.match;
+          const isLive = match.status === 'live';
+          const statusClass = isLive ? 'live' : (match.status === 'completed' ? 'completed' : 'upcoming');
+        %>
+            <article class="li-card">
+                <div class="li-title"><%= match.match_name || ('RCB vs ' + row.oppName) %></div>
+                <div class="li-meta">
+                    <span class="li-pill <%= statusClass %>"><%= t('site.' + match.status) %></span>
+                    <span><i class="far fa-calendar"></i> <%= formatDate(match.match_date, 'd M Y', 'en') %></span>
+                    <% if (match.venue) { %>
+                        <span><i class="fas fa-map-marker-alt"></i> <%= match.venue %></span>
+                    <% } %>
+                </div>
+                <div class="li-actions">
+                    <a class="li-btn <%= isLive ? 'live' : '' %>" href="/admin/scoreboards/<%= match.id %>/edit?team=summary">
+                        <i class="fas fa-broadcast-tower"></i>
+                        <%= isLive ? t('site.live_score.continue_scoring') : t('site.live_score.open_console') %>
+                    </a>
+                    <a class="li-btn li-btn-secondary" href="/live-score/<%= encodeURIComponent(store.getScoreboardRouteKey(match)) %>" target="_blank" rel="noopener">
+                        <i class="fas fa-external-link-alt"></i>
+                        <%= t('site.live_score.public_view') %>
+                    </a>
+                </div>
+            </article>
+        <% } %>
+    <% } else { %>
+        <div class="li-empty">
+            <i class="fas fa-broadcast-tower"></i>
+            <p><%= t('site.live_score.no_matches') %></p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/layout-end') %>

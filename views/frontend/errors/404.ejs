@@ -1,0 +1,8 @@
+<%- include('../../partials/header', { pageTitle: '404 — ' + t('site.page_not_found'), metaRobots: 'noindex, follow' }) %>
+    <div class="container" style="text-align:center; padding: 4rem 0;">
+        <h1 style="font-size: 5rem; color: var(--gold);">404</h1>
+        <h2 style="margin-bottom: .5rem;"><%= t('site.page_not_found') %></h2>
+        <p class="muted" style="margin-bottom: 1.5rem;"><%= t('site.page_not_found_text') %></p>
+        <a href="/" class="btn btn-primary"><%= t('site.back_to_home') %></a>
+    </div>
+<%- include('../../partials/footer') %>

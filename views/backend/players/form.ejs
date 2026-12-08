@@ -1,0 +1,143 @@
+<%
+  const isEdit = Boolean(player && player.id);
+  const pageTitleText = isEdit ? (t('site.admin.edit') + ' — ' + player.name) : t('site.admin.add_player');
+%>
+<%- include('../partials/layout-start', { pageTitle: pageTitleText, activeRoute: isEdit ? 'admin.players.edit' : 'admin.players.create' }) %>
+
+<div class="apl-head">
+    <h2 class="apl-title"><i class="fas fa-user-plus apl-title-ico"></i> <%= isEdit ? t('site.admin.edit') : t('site.admin.add_player') %></h2>
+    <nav>
+        <ol class="apl-crumb">
+            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
+            <li><a class="apl-crumb-link" href="/admin/players"><%= t('site.admin.players') %> /</a></li>
+            <li class="apl-crumb-current"><%= isEdit ? t('site.admin.edit') : t('site.admin.add') %></li>
+        </ol>
+    </nav>
+</div>
+
+<div class="apl-tabs-row">
+    <div class="apl-tabs">
+        <a href="/admin/players" class="apl-tab <%= isEdit ? 'active' : '' %>">
+            <i class="fas fa-list"></i> <%= t('site.admin.manage_players') %>
+        </a>
+        <a href="/admin/players/create" class="apl-tab <%= isEdit ? '' : 'active' %>">
+            <i class="fas fa-plus-circle"></i> <%= t('site.admin.add_player') %>
+        </a>
+    </div>
+    <a href="/admin/players/create" class="apl-addbtn">
+        <i class="fas fa-plus-circle"></i> <%= t('site.admin.add_player') %>
+    </a>
+</div>
+
+<div class="apf-card">
+    <h3 class="apf-heading"><i class="fas fa-info-circle apf-heading-ico"></i> <%= t('site.admin.player_information') %></h3>
+    <form method="POST" class="apf-form" action="<%= isEdit ? ('/admin/players/' + player.id) : '/admin/players' %>">
+        <div class="apf-row">
+            <div class="apf-group">
+                <label><%= t('site.admin.first_name_en') %> <span class="apf-required">*</span></label>
+                <input type="text" name="name" value="<%= player ? player.name : '' %>" placeholder="Enter name in English" required>
+            </div>
+            <div class="apf-group">
+                <label><%= t('site.admin.first_name_bn') %></label>
+                <input type="text" name="name_bn" value="<%= player ? (player.name_bn || '') : '' %>" placeholder="বাংলায় নাম লিখুন">
+            </div>
+        </div>
+
+        <div class="apf-row">
+            <div class="apf-group">
+                <label><%= t('site.admin.team') %></label>
+                <select name="team_id">
+                    <% for (const team of teams) { %>
+                        <option value="<%= team.id %>" <%= Number(player ? player.team_id : rcbId) === team.id ? 'selected' : '' %>><%= team.name %></option>
+                    <% } %>
+                </select>
+            </div>
+            <div class="apf-group">
+                <label><%= t('site.admin.playing_role') %> <span class="apf-required">*</span></label>
+                <select name="role" required>
+                    <% for (const role of ['Batsman', 'Bowler', 'All-rounder', 'Wicketkeeper']) { %>
+                        <option value="<%= role %>" <%= (player ? player.role : 'Batsman') === role ? 'selected' : '' %>><%= role %></option>
+                    <% } %>
+                </select>
+            </div>
+            <div class="apf-group">
+                <label><%= t('site.admin.jersey_number') %></label>
+                <input type="number" name="jersey_number" value="<%= player ? (player.jersey_number ?? '') : '' %>">
+            </div>
+        </div>
+
+        <div class="apf-row">
+            <div class="apf-group">
+                <label><%= t('site.admin.dob') %></label>
+                <input type="date" name="date_of_birth" value="<%= player && player.date_of_birth ? String(player.date_of_birth).slice(0, 10) : '' %>">
+            </div>
+            <div class="apf-group">
+                <label><%= t('site.admin.nationality') %></label>
+                <input type="text" name="nationality" value="<%= player ? (player.nationality || 'Bangladesh') : 'Bangladesh' %>">
+            </div>
+            <div class="apf-group">
+                <label><%= t('site.admin.player_tag') %></label>
+                <input type="text" name="player_tag" value="<%= player ? (player.player_tag || '') : '' %>" placeholder="e.g., The Wall">
+            </div>
+        </div>
+
+        <div class="apf-row">
+            <div class="apf-group">
+                <label><%= t('site.admin.batting_style') %></label>
+                <select name="batting_style">
+                    <option value="">--</option>
+                    <% for (const opt of ['Right Handed', 'Left Handed']) { %>
+                        <option value="<%= opt %>" <%= (player ? player.batting_style : 'Right Handed') === opt ? 'selected' : '' %>><%= opt %></option>
+                    <% } %>
+                </select>
+            </div>
+            <div class="apf-group">
+                <label><%= t('site.admin.bowling_style') %></label>
+                <select name="bowling_style">
+                    <option value="">-- <%= t('site.admin.select_bowling_style') %> --</option>
+                    <% for (const opt of ['Right Arm Fast', 'Right Arm Medium', 'Left Arm Fast', 'Left Arm Medium', 'Right Arm Off Break', 'Right Arm Leg Break', 'Left Arm Orthodox Spin', 'Left Arm Wrist Spin']) { %>
+                        <option value="<%= opt %>" <%= (player ? player.bowling_style : '') === opt ? 'selected' : '' %>><%= opt %></option>
+                    <% } %>
+                </select>
+            </div>
+        </div>
+
+        <div class="apf-row">
+            <div class="apf-group">
+                <label><%= t('site.admin.description_en') %></label>
+                <textarea name="bio" placeholder="Enter player description in English"><%= player ? (player.bio || '') : '' %></textarea>
+            </div>
+            <div class="apf-group">
+                <label><%= t('site.admin.description_bn') %></label>
+                <textarea name="bio_bn" placeholder="বাংলায় প্লেয়ারের বর্ণনা লিখুন"><%= player ? (player.bio_bn || '') : '' %></textarea>
+            </div>
+        </div>
+
+        <div class="apf-row">
+            <div class="apf-group">
+                <label><%= t('site.admin.status') %></label>
+                <%- include('../partials/status-control', {
+                    statusName: 'status',
+                    statusId: 'playerStatus',
+                    statusActive: player ? Boolean(normalizeBool(player.status)) : true,
+                }) %>
+            </div>
+            <div class="apf-group">
+                <label>Frontend Show</label>
+                <%- include('../partials/status-control', {
+                    statusName: 'frontend_show',
+                    statusId: 'playerFrontendShow',
+                    statusActive: player ? Boolean(normalizeBool(player.frontend_show)) : true,
+                }) %>
+            </div>
+        </div>
+
+        <div class="apf-actions">
+            <a href="/admin/players" class="apf-cancel"><i class="fas fa-arrow-left"></i> <%= t('site.admin.cancel') %></a>
+            <button type="reset" class="apf-reset"><i class="fas fa-undo-alt"></i> <%= t('site.admin.reset') %></button>
+            <button type="submit" class="apf-submit"><i class="fas fa-save"></i> <%= isEdit ? t('site.admin.save') : t('site.admin.save_player') %></button>
+        </div>
+    </form>
+</div>
+
+<%- include('../partials/layout-end') %>

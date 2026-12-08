@@ -1,0 +1,81 @@
+<%
+  const isEdit = Boolean(user && user.id);
+  const pageTitleText = isEdit ? (t('site.admin.edit') + ' — ' + user.name) : (t('site.admin.add') + ' ' + t('site.admin.user'));
+%>
+<%- include('../partials/layout-start', { pageTitle: pageTitleText, activeRoute: 'admin.users.index' }) %>
+
+<div class="apl-head">
+    <h2 class="apl-title"><i class="fas fa-user-cog apl-title-ico"></i> <%= pageTitleText %></h2>
+    <nav>
+        <ol class="apl-crumb">
+            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
+            <li><a class="apl-crumb-link" href="/admin/users"><%= t('site.admin.users') %> /</a></li>
+            <li class="apl-crumb-current"><%= isEdit ? t('site.admin.edit') : t('site.admin.add') %></li>
+        </ol>
+    </nav>
+</div>
+
+<form method="POST" action="<%= isEdit ? ('/admin/users/' + user.id) : '/admin/users' %>" class="apf-card">
+    <div class="apf-row">
+        <div class="apf-group">
+            <label><%= t('site.admin.name') %> <span class="apf-required">*</span></label>
+            <input type="text" name="name" value="<%= user ? user.name : '' %>" required>
+        </div>
+        <div class="apf-group">
+            <label><%= t('site.admin.email') %> <span class="apf-required">*</span></label>
+            <input type="email" name="email" value="<%= user ? user.email : '' %>" required>
+        </div>
+    </div>
+
+    <div class="apf-row">
+        <div class="apf-group">
+            <label><%= t('site.admin.role') %></label>
+            <select name="role_id">
+                <% for (const role of roles) { %>
+                    <option value="<%= role.id %>" <%= user && Number(user.role_id) === role.id ? 'selected' : '' %>><%= role.name %></option>
+                <% } %>
+            </select>
+        </div>
+        <div class="apf-group">
+            <label><%= t('site.admin.photo') %> (Path)</label>
+            <input type="text" name="avatar" value="<%= user ? (user.avatar || '') : '' %>" placeholder="uploads/avatars/user-profile-1795115566.png">
+        </div>
+    </div>
+
+    <% if (user && user.avatar) { %>
+        <div class="apf-group" style="margin-bottom: 16px;">
+            <label>Current Avatar</label>
+            <img src="<%= asset(user.avatar) %>" alt="<%= user.name %>" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #e2e8f0;">
+        </div>
+    <% } %>
+
+    <div class="apf-group" style="margin-bottom: 18px;">
+        <label><%= t('site.admin.permissions') %></label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+            <% for (const perm of permissions) {
+               const checked = assignedPermissionIds.includes(perm.id);
+            %>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#334155;cursor:pointer;">
+                    <input type="checkbox" name="permissions[]" value="<%= perm.id %>" <%= checked ? 'checked' : '' %>>
+                    <span><%= perm.name %></span>
+                </label>
+            <% } %>
+        </div>
+    </div>
+
+    <div class="apf-group" style="margin-bottom: 18px;">
+        <label><%= t('site.admin.status') %></label>
+        <%- include('../partials/status-control', {
+            statusName: 'is_active',
+            statusId: 'userStatus',
+            statusActive: user ? Boolean(normalizeBool(user.is_active)) : true,
+        }) %>
+    </div>
+
+    <div class="apf-actions">
+        <a href="/admin/users" class="apf-cancel"><i class="fas fa-arrow-left"></i> <%= t('site.admin.cancel') %></a>
+        <button type="submit" class="apf-submit"><i class="fas fa-save"></i> <%= t('site.admin.save') %></button>
+    </div>
+</form>
+
+<%- include('../partials/layout-end') %>
