@@ -1,141 +1,36 @@
-# 🏏 REAL CHALLENGER BOYS (RCB) — Cricket Team Website (Laravel 12)
+# 🏏 REAL CHALLENGER BOYS (RCB) — Cricket Team Website
 
-এটি https://devcorre.rcb.com.bd/ ওয়েবসাইটের একটি Laravel ভার্সন।
+এই প্রজেক্টটি **Node.js + Express + TypeScript + EJS** ভিত্তিক সংস্করণ (মূল Laravel অ্যাপ থেকে AI Studio-তে পোর্ট ও আপডেট করা), যা কোনো আলাদা PHP/Composer বা MySQL সেটআপ ছাড়াই সরাসরি চলে।
 
-## ফিচারসমূহ
+> **গুরুত্বপূর্ণ নোট:** এই ফোল্ডারে PHP/Laravel (`composer.json` বা `artisan`) নেই—তাই `composer install` বা `php artisan serve` এখানে চলবে না। পরিবর্তে নিচের **Node.js** কমান্ড ব্যবহার করুন।
 
-- 🏠 হোমপেজ — Latest Result, Upcoming Fixtures, Latest News, Players, Sponsors
-- 🏏 Matches — সব ম্যাচ, ফিল্টার (All / Completed / Upcoming), ম্যাচ ডিটেইলস
-- 👤 Players — প্লেয়ার লিস্ট, প্রোফাইল, ক্যাপ্টেন/ভাইস-ক্যাপ্টেন ব্যাজ, স্ট্যাটস
-- 📰 News — নিউজ লিস্ট ও ডিটেইলস (slug URL)
-- 🤝 Sponsors — স্পনসর লিস্ট
-- 🔍 Search — প্লেয়ার, ম্যাচ ও নিউজ সার্চ
-- 📋 Be a Player — প্লেয়ার ভর্তি ফর্ম (ভ্যালিডেশন সহ, ডাটাবেজে সেভ হয়)
-- 📱 সম্পূর্ণ রেসপন্সিভ ডার্ক থিম
+## লোকাল সেটআপ ও চালু করার নিয়ম
 
-## ধাপে ধাপে সেটআপ (Local)
-
-1. PHP (৮.২+), Composer, MySQL ইনস্টল থাকতে হবে।
-
-2. প্রজেক্ট ফোল্ডারে যান:
+1. আপনার কম্পিউটারে **Node.js (v20+ বা v22)** ইনস্টল থাকতে হবে।
+2. প্রজেক্ট ফোল্ডারে টার্মিনাল খুলে ডিপেন্ডেন্সি ইনস্টল করুন:
    ```bash
-   cd rcb-website
+   npm install
    ```
-
-3. `.env` ফাইল তৈরি করুন:
+3. সাথে সাথে পুরো সাইট ও অ্যাডমিন প্যানেল লাইভ চালু করুন:
    ```bash
-   cp .env.example .env
+   npm run dev
    ```
-
-4. ডিপেন্ডেন্সি ইনস্টল করুন:
+   অথবা প্রোডাকশনের জন্য:
    ```bash
-   composer install
+   npm start
    ```
+4. ব্রাউজারে খুলুন:
+   - ওয়েবসাইট: `http://localhost:3000`
+   - অ্যাডমিন প্যানেল: `http://localhost:3000/admin`
+   - সাইট সেটিংস ও SQL/JSON ব্যাকআপ: `http://localhost:3000/admin/settings`
 
-5. অ্যাপ কী জেনারেট করুন:
-   ```bash
-   php artisan key:generate
-   ```
+## প্রজেক্ট স্ট্রাকচার
 
-6. `.env` ফাইলে ডাটাবেজ তথ্য দিন:
-   ```
-   DB_CONNECTION=mysql
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_DATABASE=rcb_website
-   DB_USERNAME=root
-   DB_PASSWORD=your_password
-   ```
-   (MySQL না থাকলে: `DB_CONNECTION=sqlite` দিন এবং `touch database/database.sqlite` করুন)
-
-   Super Admin account তৈরি বা পুনরুদ্ধারের জন্য `.env`-এ নিরাপদ মান দিন:
-   ```
-   ADMIN_EMAIL=your-superadmin@example.com
-   ADMIN_PASSWORD=use-a-strong-unique-password
-   ADMIN_NAME=Super Admin
-   ```
-   এগুলো সোর্স কোডে রাখবেন না। বিদ্যমান সক্রিয় Super Admin-এর ক্ষেত্রে কনফিগার করা credential দিয়ে লগইন করলে password hash আপডেট হবে।
-
-7. টেবিল তৈরি ও ডেমো ডাটা ঢোকান:
-   ```bash
-   php artisan migrate --seed
-   ```
-
-8. সার্ভার চালু করুন:
-   ```bash
-   php artisan serve
-   ```
-
-9. ব্রাউজারে খুলুন: http://localhost:8000
-
-## ফোল্ডার স্ট্রাকচার (গুরুত্বপূর্ণ ফাইল)
-
-```
-rcb-website/
-├── app/
-│   ├── Http/Controllers/
-│   │   ├── HomeController.php            → হোমপেজ
-│   │   ├── MatchController.php           → ম্যাচ লিস্ট ও ডিটেইলস
-│   │   ├── PlayerController.php          → প্লেয়ার লিস্ট ও প্রোফাইল
-│   │   ├── NewsController.php            → নিউজ লিস্ট ও ডিটেইলস
-│   │   ├── SponsorController.php         → স্পনসর
-│   │   ├── PlayerApplicationController.php → Be a Player ফর্ম
-│   │   └── SearchController.php          → সার্চ
-│   └── Models/
-│       ├── Player.php
-│       ├── CricketMatch.php
-│       ├── NewsPost.php
-│       ├── Sponsor.php
-│       └── PlayerApplication.php
-├── database/
-│   ├── migrations/                        → ৫টি টেবিল
-│   └── seeders/                           → ডেমো ডাটা (আসল সাইটের প্লেয়ার/ম্যাচ/নিউজ)
-├── resources/views/
-│   ├── layouts/app.blade.php              → মূল লেআউট (হেডার/ফুটার)
-│   ├── home.blade.php
-│   ├── matches/ (index, show)
-│   ├── players/ (index, show)
-│   ├── news/ (index, show)
-│   ├── sponsors/index.blade.php
-│   ├── search/results.blade.php
-│   ├── be-a-player/create.blade.php
-│   └── errors/404.blade.php
-├── routes/web.php                         → সব রাউট
-├── public/css/app.css                     → পুরো ডিজাইন
-└── public/js/app.js                       → মোবাইল মেনু
-```
-
-## রাউট লিস্ট
-
-| URL | বিবরণ |
-|---|---|
-| `/` | হোমপেজ |
-| `/matches` | সব ম্যাচ (`?status=completed` / `?status=upcoming`) |
-| `/matches/{id}` | ম্যাচ ডিটেইলস |
-| `/players` | প্লেয়ার লিস্ট |
-| `/players/{id}` | প্লেয়ার প্রোফাইল |
-| `/news` | নিউজ লিস্ট |
-| `/news/{slug}` | নিউজ ডিটেইলস |
-| `/sponsors` | স্পনসর |
-| `/be-a-player` | প্লেয়ার আবেদন ফর্ম |
-| `/search?q=...` | সার্চ |
-
-## Railway-এ ডিপ্লয় (ফ্রি লাইভ লিংক পেতে)
-
-1. [railway.app](https://railway.app)-এ GitHub দিয়ে সাইন আপ করুন।
-2. **New Project → Deploy from GitHub repo** → `rcb` রিপোটি সিলেক্ট করুন।
-3. সার্ভিসের **Variables** ট্যাবে যোগ করুন:
-   - `DB_CONNECTION` = `sqlite`
-   - `APP_ENV` = `production`
-   - `APP_DEBUG` = `false`
-4. **Settings → Networking → Generate Domain** চাপুন — লাইভ লিংক পেয়ে যাবেন! 🎉
-
-(প্রজেক্টে `railway.json` ও `Procfile` আগেই যোগ করা আছে — ডিপ্লয়ের সময় মাইগ্রেশন ও সিডিং নিজে থেকেই হবে। ডিপ্লয়ের সময় root directory হিসেবে রিপোর যে ফোল্ডারে Laravel কোড আছে সেটি সিলেক্ট করতে হতে পারে।)
-
-## cPanel/হোস্টিং-এ ডিপ্লয়
-
-1. পুরো প্রজেক্ট আপলোড করুন (vendor ছাড়া)।
-2. সার্ভারে `composer install --no-dev` চালান।
-3. ডোমেইনের document root → `public` ফোল্ডারে সেট করুন।
-4. `.env`-এ প্রোডাকশন ডাটাবেজ দিন, `APP_ENV=production`, `APP_DEBUG=false` করুন।
-5. `php artisan migrate --seed --force` চালান।
+- `server.ts` — মূল Express সার্ভার, OpenGraph `/og-image/*.jpg` জেনারেটর এবং ভিউ হেল্পার
+- `src/store.ts` — `data/seed.json` ভিত্তিক ডেটা স্টোর ও স্কোরকার্ড/টুর্নামেন্ট লজিক
+- `src/routes/public.ts` — ফ্রন্টএন্ড সব পেজ, সার্চ, প্লেয়ার প্রোফাইল ও লাইভ স্কোর
+- `src/routes/admin.ts` — অ্যাডমিন ড্যাশবোর্ড, টুর্নামেন্ট, ম্যাচ, স্কোয়াড, স্কোরবোর্ড, ইউজার ও সাইট সেটিংস
+- `src/sqlExport.ts` — আপডেটকৃত ডেটা থেকে `rcb_database_updated.sql` তৈরি ও ডাউনলোড
+- `views/` — ফ্রন্টএন্ড ও অ্যাডমিন EJS টেমপ্লেটসমূহ
+- `data/seed.json` — সম্পূর্ণ প্রিলোডেড ডাটাবেজ (MySQL ছাড়াই অটো কাজ করে)
+- `data/rcb_database_updated.sql` — সর্বশেষ SQL ব্যাকআপ ফাইল

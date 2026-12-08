@@ -1,47 +1,111 @@
 <%- include('../partials/layout-start', { pageTitle: t('site.live_score.admin_title'), activeRoute: 'admin.live_scoring.index' }) %>
 
-<div class="apl-head">
-    <h2 class="apl-title"><i class="fas fa-broadcast-tower apl-title-ico"></i> <%= t('site.live_score.admin_title') %></h2>
-    <nav>
-        <ol class="apl-crumb">
-            <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
-            <li class="apl-crumb-current"><%= t('site.live_score.admin_title') %></li>
-        </ol>
-    </nav>
-</div>
+<div class="live-score-page live-score-index">
+    <div class="li-head">
+        <div>
+            <h1>
+                <span class="li-live-dot" aria-hidden="true"></span>
+                <%= t('site.live_score.admin_title') %>
+            </h1>
+            <p><%= t('site.live_score.index_sub') %></p>
+        </div>
+        <div class="li-summary">
+            <div class="li-summary-item">
+                <strong><%= typeof liveCount !== 'undefined' ? liveCount : 0 %></strong>
+                <span><%= t('site.live_score.live') %></span>
+            </div>
+            <div class="li-summary-item">
+                <strong><%= typeof upcomingCount !== 'undefined' ? upcomingCount : matches.total %></strong>
+                <span><%= t('site.live_score.status_upcoming') %></span>
+            </div>
+        </div>
+    </div>
 
-<div class="li-grid">
-    <% if (matches.items.length) { %>
-        <% for (const row of matches.items) {
-          const match = row.match;
-          const isLive = match.status === 'live';
-          const statusClass = isLive ? 'live' : (match.status === 'completed' ? 'completed' : 'upcoming');
-        %>
-            <article class="li-card">
-                <div class="li-title"><%= match.match_name || ('RCB vs ' + row.oppName) %></div>
-                <div class="li-meta">
-                    <span class="li-pill <%= statusClass %>"><%= t('site.' + match.status) %></span>
-                    <span><i class="far fa-calendar"></i> <%= formatDate(match.match_date, 'd M Y', 'en') %></span>
-                    <% if (match.venue) { %>
-                        <span><i class="fas fa-map-marker-alt"></i> <%= match.venue %></span>
-                    <% } %>
-                </div>
-                <div class="li-actions">
-                    <a class="li-btn <%= isLive ? 'live' : '' %>" href="/admin/scoreboards/<%= match.id %>/edit?team=summary">
-                        <i class="fas fa-broadcast-tower"></i>
-                        <%= isLive ? t('site.live_score.continue_scoring') : t('site.live_score.open_console') %>
-                    </a>
-                    <a class="li-btn li-btn-secondary" href="/live-score/<%= encodeURIComponent(store.getScoreboardRouteKey(match)) %>" target="_blank" rel="noopener">
-                        <i class="fas fa-external-link-alt"></i>
-                        <%= t('site.live_score.public_view') %>
-                    </a>
-                </div>
-            </article>
+    <div class="li-match-list">
+        <% if (matches.items.length) { %>
+            <% for (const row of matches.items) {
+              const match = row.match;
+              const isLive = match.status === 'live';
+              const matchNo = match.match_number ? String(match.match_number).padStart(4, '0') : String(match.id).padStart(4, '0');
+              const oppInitials = String(row.oppName || 'OP').trim().slice(0, 2).toUpperCase();
+              const oppFirst = row.firstSide === 'opponent';
+            %>
+                <article class="li-card <%= isLive ? 'is-live' : '' %>">
+                    <div class="li-match-main">
+                        <div class="li-matchno">
+                            <small><%= t('site.live_score.match') %></small>
+                            <strong>#<%= matchNo %></strong>
+                        </div>
+                        <div class="li-teams">
+                            <% if (oppFirst) { %>
+                                <div class="li-team">
+                                    <% if (row.oppLogo) { %>
+                                        <img src="<%= row.oppLogo %>" alt="<%= row.oppName %>">
+                                    <% } else { %>
+                                        <span class="li-logo-fallback"><%= oppInitials %></span>
+                                    <% } %>
+                                    <span><%= row.oppName %></span>
+                                </div>
+                                <span class="li-vs">VS</span>
+                                <div class="li-team li-team-opponent">
+                                    <img src="<%= rcbLogo %>" alt="<%= rcbFullName %>">
+                                    <span><%= rcbShortName || 'RCB' %></span>
+                                </div>
+                            <% } else { %>
+                                <div class="li-team">
+                                    <img src="<%= rcbLogo %>" alt="<%= rcbFullName %>">
+                                    <span><%= rcbShortName || 'RCB' %></span>
+                                </div>
+                                <span class="li-vs">VS</span>
+                                <div class="li-team li-team-opponent">
+                                    <% if (row.oppLogo) { %>
+                                        <img src="<%= row.oppLogo %>" alt="<%= row.oppName %>">
+                                    <% } else { %>
+                                        <span class="li-logo-fallback"><%= oppInitials %></span>
+                                    <% } %>
+                                    <span><%= row.oppName %></span>
+                                </div>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <div class="li-meta">
+                        <span class="li-pill <%= isLive ? 'live' : '' %>">
+                            <%= isLive ? t('site.live_score.status_live') : t('site.live_score.status_upcoming') %>
+                        </span>
+                        <span><i class="far fa-calendar"></i> <%= formatDate(match.match_date, 'd M Y', 'en') %></span>
+                        <% if (match.match_time || match.match_date) { %>
+                            <span><i class="far fa-clock"></i> <%= match.match_time || formatDate(match.match_date, 'h:i A', 'en') %></span>
+                        <% } %>
+                        <% if (match.venue) { %>
+                            <span><i class="fas fa-map-marker-alt"></i> <%= match.venue %></span>
+                        <% } %>
+                    </div>
+
+                    <div class="li-actions">
+                        <a class="li-btn <%= isLive ? 'live' : '' %>" href="/admin/scoreboards/<%= match.id %>/edit?team=summary">
+                            <i class="fas fa-broadcast-tower"></i>
+                            <%= isLive ? t('site.live_score.continue_scoring') : t('site.live_score.open_console') %>
+                        </a>
+                        <a class="li-btn li-btn-secondary" href="/live-score/<%= encodeURIComponent(store.getScoreboardRouteKey(match)) %>" target="_blank" rel="noopener">
+                            <i class="fas fa-external-link-alt"></i>
+                            <%= t('site.live_score.view_website') %>
+                        </a>
+                    </div>
+                </article>
+            <% } %>
+        <% } else { %>
+            <div class="li-empty">
+                <i class="fas fa-broadcast-tower"></i>
+                <p><%= t('site.live_score.no_matches') %></p>
+            </div>
         <% } %>
-    <% } else { %>
-        <div class="li-empty">
-            <i class="fas fa-broadcast-tower"></i>
-            <p><%= t('site.live_score.no_matches') %></p>
+    </div>
+
+    <% if (matches.lastPage > 1) { %>
+        <div class="li-pagination">
+            <p><%= t('site.pagination_showing', { from: matches.firstItem || 0, to: matches.lastItem || 0, total: matches.total }) %></p>
+            <%- include('../partials/pagination', { paginator: matches }) %>
         </div>
     <% } %>
 </div>

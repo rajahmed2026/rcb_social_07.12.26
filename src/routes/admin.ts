@@ -1042,11 +1042,36 @@ router.post('/scoreboards/:id', (req, res) => {
 });
 
 router.get('/live-scoring', (req, res) => {
-  const list = [...store.matches]
-    .sort((a, b) => (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) || (b.match_number ?? 0) - (a.match_number ?? 0))
-    .map((match) => ({ match, oppName: store.getDisplayOpponentName(match, 'en') }));
+  const activeMatches = store.matches.filter((m) => m.status === 'live' || m.status === 'upcoming');
+  const liveCount = activeMatches.filter((m) => m.status === 'live').length;
+  const upcomingCount = activeMatches.filter((m) => m.status === 'upcoming').length;
+  const list = [...activeMatches]
+    .sort(
+      (a, b) =>
+        (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) ||
+        String(a.match_date ?? '').localeCompare(String(b.match_date ?? '')) ||
+        (a.match_number ?? 0) - (b.match_number ?? 0),
+    )
+    .map((match) => {
+      const oppTeam = store.getMatchOpponentTeam(match);
+      return {
+        match,
+        oppName: store.getDisplayOpponentName(match, 'en'),
+        oppShortName: oppTeam?.short_name || match.opponent_short_name || null,
+        oppLogo: store.getOpponentLogoUrl(match),
+        tournamentName: match.tournament_id ? store.tournamentsById.get(match.tournament_id)?.name || null : null,
+        firstSide: store.getFirstBattingSide(match),
+      };
+    });
   const matches = paginate(list, req.query.page, 12, '/admin/live-scoring', req.query as Record<string, unknown>);
-  res.render('backend/live-scores/index', { matches });
+  res.render('backend/live-scores/index', {
+    matches,
+    liveCount,
+    upcomingCount,
+    rcbLogo: store.getRcbLogoUrl(),
+    rcbShortName: store.rcbTeam?.short_name || 'RCB',
+    rcbFullName: store.rcbTeam?.name || 'Real Challenger Boys',
+  });
 });
 
 // ========================
