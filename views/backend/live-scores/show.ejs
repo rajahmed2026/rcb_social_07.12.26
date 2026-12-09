@@ -39,6 +39,7 @@
     fours_short: t('site.admin.fours_short'),
     sixes_short: t('site.admin.sixes_short'),
     tie: t('site.live_score.tie'),
+    choose_side: t('site.live_score.choose_side'),
   };
 %>
 
@@ -68,8 +69,9 @@
             <label>
                 <span><%= t('site.live_score.batting_first') %></span>
                 <select name="first_innings_side" id="lcSetupFirstSide" required>
-                    <option value="rcb" <%= (match.first_team_side || 'rcb') === 'rcb' ? 'selected' : '' %>><%= rcbName %></option>
-                    <option value="opponent" <%= match.first_team_side === 'opponent' ? 'selected' : '' %>><%= oppName %></option>
+                    <option value="" selected><%= t('site.live_score.choose_side') %></option>
+                    <option value="rcb"><%= rcbName %></option>
+                    <option value="opponent"><%= oppName %></option>
                 </select>
             </label>
             <label>
@@ -79,21 +81,23 @@
             <label>
                 <span><%= t('site.live_score.toss_winner') %></span>
                 <select name="toss_winner_id" id="lcSetupTossWinner">
-                    <option value=""><%= t('site.live_score.no_toss') %></option>
+                    <option value="" selected><%= t('site.live_score.no_toss') %></option>
                     <% if (rcbTeam) { %>
-                        <option value="<%= rcbTeam.id %>" <%= Number(match.toss_winner_id) === rcbTeam.id ? 'selected' : '' %>><%= rcbName %></option>
+                        <option value="<%= rcbTeam.id %>"><%= rcbName %></option>
                     <% } %>
                     <% if (oppTeam) { %>
-                        <option value="<%= oppTeam.id %>" <%= Number(match.toss_winner_id) === oppTeam.id ? 'selected' : '' %>><%= oppName %></option>
+                        <option value="<%= oppTeam.id %>"><%= oppName %></option>
+                    <% } else if (oppName) { %>
+                        <option value="opponent"><%= oppName %></option>
                     <% } %>
                 </select>
             </label>
             <label>
                 <span><%= t('site.live_score.toss_decision') %></span>
                 <select name="toss_decision" id="lcSetupTossDecision">
-                    <option value=""><%= t('site.live_score.no_toss') %></option>
-                    <option value="bat" <%= match.toss_elected === 'bat' ? 'selected' : '' %>><%= t('site.live_score.bat') %></option>
-                    <option value="bowl" <%= match.toss_elected === 'bowl' ? 'selected' : '' %>><%= t('site.live_score.bowl') %></option>
+                    <option value="" selected><%= t('site.live_score.no_toss') %></option>
+                    <option value="bat"><%= t('site.live_score.bat') %></option>
+                    <option value="bowl"><%= t('site.live_score.bowl') %></option>
                 </select>
             </label>
             <button type="submit" class="lc-btn primary lc-setup-action" id="lcStartBtn">
@@ -470,15 +474,17 @@
             .replace(/"/g, '&quot;');
     }
 
-    function populateSelect(selectEl, players, selectedId, disabledIds) {
+    function populateSelect(selectEl, players, selectedId, disabledIds, hiddenIds, hideRole) {
         if (!selectEl) return;
         var disabledSet = new Set((disabledIds || []).map(Number));
+        var hiddenSet = new Set((hiddenIds || []).map(Number));
         var html = '<option value="">' + esc(i18n.select_player) + '</option>';
         players.forEach(function (p) {
             var id = Number(p.id);
+            if (hiddenSet.has(id) && (!selectedId || Number(selectedId) !== id)) return;
             var sel = selectedId && Number(selectedId) === id ? ' selected' : '';
             var dis = disabledSet.has(id) ? ' disabled' : '';
-            var role = p.role ? ' (' + esc(p.role) + ')' : '';
+            var role = (!hideRole && p.role) ? ' (' + esc(p.role) + ')' : '';
             html += '<option value="' + id + '"' + sel + dis + '>' + esc(p.name) + role + '</option>';
         });
         selectEl.innerHTML = html;
@@ -617,13 +623,13 @@
         var battingPool = getPlayersBySide(battingSide);
         var bowlingPool = getPlayersBySide(bowlingSide);
         var outIds = (curInn.batters || []).filter(function (b) { return b.out; }).map(function (b) { return b.id; });
-        var disabledStriker = outIds.concat(current.non_striker_id ? [current.non_striker_id] : []);
-        var disabledNonStriker = outIds.concat(current.striker_id ? [current.striker_id] : []);
+        var hiddenStriker = current.non_striker_id ? [current.non_striker_id] : [];
+        var hiddenNonStriker = current.striker_id ? [current.striker_id] : [];
         var disabledBowler = curInn.previous_over_bowler_id ? [curInn.previous_over_bowler_id] : [];
 
-        populateSelect(el('lcStrikerSelect'), battingPool, current.striker_id, disabledStriker);
-        populateSelect(el('lcNonStrikerSelect'), battingPool, current.non_striker_id, disabledNonStriker);
-        populateSelect(el('lcBowlerSelect'), bowlingPool, current.bowler_id, disabledBowler);
+        populateSelect(el('lcStrikerSelect'), battingPool, current.striker_id, outIds, hiddenStriker, true);
+        populateSelect(el('lcNonStrikerSelect'), battingPool, current.non_striker_id, outIds, hiddenNonStriker, true);
+        populateSelect(el('lcBowlerSelect'), bowlingPool, current.bowler_id, disabledBowler, [], false);
 
         el('lcStrikerField').classList.toggle('needs-attention', status === 'live' && !current.striker_id);
         el('lcNonStrikerField').classList.toggle('needs-attention', status === 'live' && !current.non_striker_id);
@@ -751,17 +757,65 @@
         });
     });
 
+    function resolveFirstSideFromToss(tossWinnerVal, tossDecisionVal) {
+        if (!tossWinnerVal || (tossDecisionVal !== 'bat' && tossDecisionVal !== 'bowl')) return null;
+        var rcbId = state.rcbTeam ? String(state.rcbTeam.id) : '';
+        var rcbWon = tossWinnerVal !== 'opponent' && rcbId && String(tossWinnerVal) === rcbId;
+        if (tossDecisionVal === 'bat') return rcbWon ? 'rcb' : 'opponent';
+        return rcbWon ? 'opponent' : 'rcb';
+    }
+
+    function syncSetupBattingFirstFromToss() {
+        var winnerEl = el('lcSetupTossWinner');
+        var decisionEl = el('lcSetupTossDecision');
+        var firstSideEl = el('lcSetupFirstSide');
+        if (!winnerEl || !decisionEl || !firstSideEl) return;
+        var resolved = resolveFirstSideFromToss(winnerEl.value, decisionEl.value);
+        if (resolved) {
+            firstSideEl.value = resolved;
+        } else {
+            firstSideEl.value = '';
+        }
+    }
+
+    el('lcSetupTossWinner').addEventListener('change', syncSetupBattingFirstFromToss);
+    el('lcSetupTossDecision').addEventListener('change', syncSetupBattingFirstFromToss);
+
     el('lcSetupForm').addEventListener('submit', function (e) {
         e.preventDefault();
+        var rawTossWinner = el('lcSetupTossWinner').value;
+        var tossDecision = el('lcSetupTossDecision').value || null;
+        var resolvedSide = resolveFirstSideFromToss(rawTossWinner, tossDecision);
+        var firstSide = resolvedSide || el('lcSetupFirstSide').value;
+        if (!firstSide) {
+            showError(i18n.choose_side);
+            return;
+        }
         postJson('/setup', {
-            first_innings_side: el('lcSetupFirstSide').value,
+            first_innings_side: firstSide,
             max_overs: Number(el('lcSetupMaxOvers').value || 15),
-            toss_winner_id: el('lcSetupTossWinner').value ? Number(el('lcSetupTossWinner').value) : null,
-            toss_decision: el('lcSetupTossDecision').value || null
+            toss_winner_id: rawTossWinner === 'opponent'
+                ? 'opponent'
+                : (rawTossWinner ? Number(rawTossWinner) : null),
+            toss_decision: tossDecision
         });
     });
 
+    function syncBatterDropdownVisibility() {
+        var snap = state.snapshot;
+        if (!snap || !snap.available) return;
+        var battingSide = snap.batting_side === 'opponent' ? 'opponent' : 'rcb';
+        var battingPool = getPlayersBySide(battingSide);
+        var curInn = snap.current_innings || {};
+        var outIds = (curInn.batters || []).filter(function (b) { return b.out; }).map(function (b) { return b.id; });
+        var sVal = el('lcStrikerSelect').value ? Number(el('lcStrikerSelect').value) : null;
+        var nsVal = el('lcNonStrikerSelect').value ? Number(el('lcNonStrikerSelect').value) : null;
+        populateSelect(el('lcStrikerSelect'), battingPool, sVal, outIds, nsVal ? [nsVal] : [], true);
+        populateSelect(el('lcNonStrikerSelect'), battingPool, nsVal, outIds, sVal ? [sVal] : [], true);
+    }
+
     function savePlayers() {
+        syncBatterDropdownVisibility();
         postJson('/players', {
             striker_id: el('lcStrikerSelect').value ? Number(el('lcStrikerSelect').value) : null,
             non_striker_id: el('lcNonStrikerSelect').value ? Number(el('lcNonStrikerSelect').value) : null,

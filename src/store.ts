@@ -1920,6 +1920,28 @@ export class MemoryStore {
     if (input.max_overs && Number(input.max_overs) > 0) {
       session.max_overs = Math.max(1, Math.min(99, Number(input.max_overs)));
     }
+
+    const deliveries = this.liveDeliveries.filter((d) => d.match_id === matchId);
+    if (
+      deliveries.length === 0 &&
+      session.innings_number === 1 &&
+      session.toss_winner_id &&
+      (session.toss_decision === 'bat' || session.toss_decision === 'bowl')
+    ) {
+      const rcbId = this.rcbTeam?.id ?? 1;
+      const rcbWon = session.toss_winner_id === rcbId;
+      const nextFirstSide: 'rcb' | 'opponent' =
+        session.toss_decision === 'bat' ? (rcbWon ? 'rcb' : 'opponent') : rcbWon ? 'opponent' : 'rcb';
+      if (session.first_innings_side !== nextFirstSide) {
+        session.first_innings_side = nextFirstSide;
+        session.batting_side = nextFirstSide;
+        session.striker_id = null;
+        session.non_striker_id = null;
+        session.bowler_id = null;
+      }
+      match.first_team_side = nextFirstSide;
+    }
+
     session.version = (session.version ?? 0) + 1;
 
     match.toss_winner_id = session.toss_winner_id;

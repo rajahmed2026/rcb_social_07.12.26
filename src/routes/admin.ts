@@ -1260,10 +1260,19 @@ router.post('/live-scoring/:id/setup', (req, res) => {
     res.status(404).json({ ok: false, message: 'Match not found.' });
     return;
   }
-  const firstSide = req.body?.first_innings_side === 'opponent' ? 'opponent' : 'rcb';
+  const rcbId = store.rcbTeam?.id ?? 1;
+  const rawTossWinner = req.body?.toss_winner_id;
   const maxOvers = Number(req.body?.max_overs || 15);
-  const tossWinnerId = req.body?.toss_winner_id ? Number(req.body.toss_winner_id) : null;
+  const tossWinnerId =
+    rawTossWinner && rawTossWinner !== 'opponent' && Number.isFinite(Number(rawTossWinner)) && Number(rawTossWinner) > 0
+      ? Number(rawTossWinner)
+      : null;
   const tossDecision = req.body?.toss_decision ? String(req.body.toss_decision) : null;
+  let firstSide: 'rcb' | 'opponent' = req.body?.first_innings_side === 'opponent' ? 'opponent' : 'rcb';
+  if ((rawTossWinner === 'opponent' || tossWinnerId) && (tossDecision === 'bat' || tossDecision === 'bowl')) {
+    const rcbWon = rawTossWinner !== 'opponent' && tossWinnerId === rcbId;
+    firstSide = tossDecision === 'bat' ? (rcbWon ? 'rcb' : 'opponent') : rcbWon ? 'opponent' : 'rcb';
+  }
   store.setupLiveSession(id, {
     first_innings_side: firstSide,
     max_overs: maxOvers,
