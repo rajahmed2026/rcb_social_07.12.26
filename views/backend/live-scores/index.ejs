@@ -80,7 +80,7 @@
                     </div>
 
                     <div class="li-actions">
-                        <a class="li-btn <%= isLive ? 'live' : '' %>" href="/admin/scoreboards/<%= match.id %>/edit?team=summary">
+                        <a class="li-btn <%= isLive ? 'live' : '' %>" href="/admin/live-scoring/<%= match.id %>">
                             <i class="fas fa-broadcast-tower"></i>
                             <%= isLive ? t('site.live_score.continue_scoring') : t('site.live_score.open_console') %>
                         </a>

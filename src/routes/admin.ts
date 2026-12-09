@@ -3,36 +3,42 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
-import { normalizeBool, store } from '../store.js';
-import { paginate } from '../services/cricket.js';
+import { normalizeAssetPath, normalizeBool, store } from '../store.js';
+import { buildLiveSnapshot, paginate } from '../services/cricket.js';
 import { buildUpdatedSqlDump, writeUpdatedSqlFile } from '../sqlExport.js';
 import { t } from '../i18n.js';
 import type { TournamentRow } from '../types.js';
 
-const settingsUploadDir = path.resolve(process.cwd(), 'public', 'images', 'settings');
-const settingsUpload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      try {
-        fs.mkdirSync(settingsUploadDir, { recursive: true });
-        cb(null, settingsUploadDir);
-      } catch (err) {
-        cb(err as Error, settingsUploadDir);
-      }
+function makeImageUpload(subdir: string, defaultPrefix: string, maxMb = 5) {
+  const targetDir = path.resolve(process.cwd(), 'public', 'images', subdir);
+  return multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, cb) => {
+        try {
+          fs.mkdirSync(targetDir, { recursive: true });
+          cb(null, targetDir);
+        } catch (err) {
+          cb(err as Error, targetDir);
+        }
+      },
+      filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname || '').toLowerCase() || '.png';
+        const prefix = file.fieldname === 'favIcon' ? 'favicon' : defaultPrefix;
+        const rand = crypto.randomBytes(3).toString('hex');
+        cb(null, `${prefix}-${Date.now()}-${rand}${ext}`);
+      },
+    }),
+    limits: { fileSize: maxMb * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      if (/^image\//i.test(file.mimetype)) cb(null, true);
+      else cb(new Error('Only image files are allowed.'));
     },
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname || '').toLowerCase() || '.png';
-      const prefix = file.fieldname === 'favIcon' ? 'favicon' : 'logo';
-      const rand = crypto.randomBytes(3).toString('hex');
-      cb(null, `${prefix}-${Date.now()}-${rand}${ext}`);
-    },
-  }),
-  limits: { fileSize: 4 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (/^image\//i.test(file.mimetype)) cb(null, true);
-    else cb(new Error('Only image files are allowed for Logo and Fav Icon.'));
-  },
-});
+  });
+}
+
+const settingsUpload = makeImageUpload('settings', 'logo', 4);
+const aboutUpload = makeImageUpload('about', 'about', 5);
+const newsUpload = makeImageUpload('news', 'news', 5);
 
 const RESERVED_SITE_SETTING_KEYS = new Set([
   'site_name',
@@ -581,7 +587,14 @@ router.get('/squads/create', (_req, res) => {
     squad_team_ids: number[];
   }>> = {};
 
-  for (const m of store.matches) {
+  const sortedMatches = [...store.matches].sort(
+    (a, b) =>
+      String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')) ||
+      (b.match_number ?? 0) - (a.match_number ?? 0) ||
+      b.id - a.id,
+  );
+
+  for (const m of sortedMatches) {
     const key = String(m.tournament_id || '0');
     if (!tournamentMatches[key]) tournamentMatches[key] = [];
     const split = store.getMatchSquadSplit(m.id);
@@ -605,6 +618,9 @@ router.get('/squads/create', (_req, res) => {
     if (!playersByTeam[tid]) playersByTeam[tid] = [];
     playersByTeam[tid].push({ id: p.id, name: p.name, role: p.role });
   }
+  for (const tid of Object.keys(playersByTeam)) {
+    playersByTeam[tid].sort((a, b) => a.id - b.id);
+  }
 
   res.render('backend/squads/create', {
     tournaments,
@@ -624,12 +640,20 @@ router.post('/squads', (req, res) => {
   }
 
   const playerIds = parseIdArray(req.body?.player_ids ?? req.body?.['player_ids[]']);
+  const playingSet = new Set(playerIds);
+  const extraPlayerIds = parseIdArray(req.body?.extra_player_ids ?? req.body?.['extra_player_ids[]'])
+    .filter((pid) => !playingSet.has(pid))
+    .slice(0, 3);
   const split = store.getMatchSquadSplit(matchId);
   const rcbId = store.rcbTeam?.id ?? 1;
-  const firstPlayer = playerIds.length ? store.playersById.get(playerIds[0]) : undefined;
+  const firstId = playerIds[0] ?? extraPlayerIds[0];
+  const firstPlayer = firstId ? store.playersById.get(firstId) : undefined;
   const isRcb = !firstPlayer || firstPlayer.team_id === rcbId || firstPlayer.team_id === null;
 
-  const newEntries = playerIds.map((pid) => ({ player_id: pid, squad_type: 'playing' as const }));
+  const newEntries = [
+    ...playerIds.map((pid) => ({ player_id: pid, squad_type: 'playing' as const })),
+    ...extraPlayerIds.map((pid) => ({ player_id: pid, squad_type: 'extra' as const })),
+  ];
   const existingRcb = split.rcb.map((s) => ({
     player_id: s.player_id,
     squad_type: (s.squad_type === 'extra' ? 'extra' : 'playing') as 'playing' | 'extra',
@@ -671,7 +695,7 @@ router.get('/squads/:id/edit', (req, res) => {
   const rcbPool = byIdUnique([
     ...split.rcb.map((s) => s.player),
     ...store.players.filter((p) => p.team_id === rcbId || p.team_id === null),
-  ]).sort((a, b) => a.name.localeCompare(b.name));
+  ]).sort((a, b) => a.id - b.id);
 
   let oppPool = byIdUnique([
     ...split.opponent.map((s) => s.player),
@@ -680,7 +704,7 @@ router.get('/squads/:id/edit', (req, res) => {
   if (oppPool.length === 0) {
     oppPool = store.players.filter((p) => p.team_id !== rcbId);
   }
-  oppPool.sort((a, b) => a.name.localeCompare(b.name));
+  oppPool.sort((a, b) => a.id - b.id);
 
   const rcbLogo = store.getRcbLogoUrl();
   const oppLogo = store.getOpponentLogoUrl(match);
@@ -1006,15 +1030,71 @@ router.get('/scoreboards/:id/edit', (req, res) => {
     res.redirect('/admin/scoreboards');
     return;
   }
-  const side = String(req.query.team ?? 'rcb');
+  const rawTeam = String(req.query.team ?? 'rcb').toLowerCase();
+  const side: 'rcb' | 'opponent' | 'summary' =
+    rawTeam === 'opponent' ? 'opponent' : rawTeam === 'summary' ? 'summary' : 'rcb';
+
+  const split = store.getMatchSquadSplit(match.id);
+  const rcbSquadPlayers = split.rcb.length
+    ? split.rcb.map((s) => s.player)
+    : store.getMatchSidePlayers(match.id, 'rcb');
+  const oppSquadPlayers = split.opponent.length
+    ? split.opponent.map((s) => s.player)
+    : store.getMatchSidePlayers(match.id, 'opponent');
+
+  const battingPlayers = side === 'opponent' ? oppSquadPlayers : rcbSquadPlayers;
+  const bowlingPlayers = side === 'opponent' ? rcbSquadPlayers : oppSquadPlayers;
+
+  const sideStats = (store.statsByMatch.get(match.id) ?? []).filter((s) => s.side === side);
+  const battingRows = sideStats.filter((s) => s.stat_type === 'batting');
+  const bowlingRows = sideStats.filter((s) => s.stat_type === 'bowling');
+  const extrasRow = (store.extrasByMatch.get(match.id) ?? []).find((e) => e.side === side) ?? null;
+  const fowRows = (store.fowByMatch.get(match.id) ?? []).filter((f) => f.side === side);
+  const commentaryRows = (store.commentaryByMatch.get(match.id) ?? []).filter((c) => c.side === side);
+
+  const rawScore = side === 'opponent' ? match.opponent_score : match.rcb_score;
+  const [runsPart, wicketsPart] = String(rawScore ?? '').split('-');
+  const teamRuns = rawScore ? Number(runsPart ?? 0) : 0;
+  const teamWickets = rawScore ? Number(wicketsPart ?? 0) : 0;
+  const teamOvers = (side === 'opponent' ? match.opponent_overs : match.rcb_overs) ?? '';
+
+  const allSquadPlayersMap = new Map<number, (typeof rcbSquadPlayers)[number]>();
+  for (const p of [...rcbSquadPlayers, ...oppSquadPlayers]) {
+    allSquadPlayersMap.set(p.id, p);
+  }
+  const summaryPlayers = [...allSquadPlayersMap.values()];
+
   res.render('backend/scoreboards/form', {
     match,
     side,
     oppName: store.getDisplayOpponentName(match, 'en'),
     rcbTeam: store.rcbTeam ?? null,
     oppTeam: store.getMatchOpponentTeam(match) ?? null,
+    battingPlayers,
+    bowlingPlayers,
+    summaryPlayers,
+    battingRows,
+    bowlingRows,
+    extrasRow,
+    fowRows,
+    commentaryRows,
+    teamRuns: Number.isFinite(teamRuns) ? teamRuns : 0,
+    teamWickets: Number.isFinite(teamWickets) ? teamWickets : 0,
+    teamOvers,
   });
 });
+
+function parseRepeaterArray(raw: unknown): Array<Record<string, unknown>> {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'));
+  if (typeof raw === 'object') {
+    return Object.keys(raw as Record<string, unknown>)
+      .sort((a, b) => Number(a) - Number(b))
+      .map((k) => (raw as Record<string, unknown>)[k])
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'));
+  }
+  return [];
+}
 
 router.post('/scoreboards/:id', (req, res) => {
   const id = Number(req.params.id);
@@ -1023,22 +1103,81 @@ router.post('/scoreboards/:id', (req, res) => {
     res.redirect(303, '/admin/scoreboards');
     return;
   }
-  match.rcb_score = req.body?.rcb_score ? String(req.body.rcb_score) : null;
-  match.rcb_overs = req.body?.rcb_overs ? String(req.body.rcb_overs) : null;
-  match.opponent_score = req.body?.opponent_score ? String(req.body.opponent_score) : null;
-  match.opponent_overs = req.body?.opponent_overs ? String(req.body.opponent_overs) : null;
-  match.toss_winner_id = req.body?.toss_winner_id ? Number(req.body.toss_winner_id) : null;
-  match.toss_elected = req.body?.toss_elected ? String(req.body.toss_elected) : null;
-  if (req.body?.status) match.status = String(req.body.status);
-  match.result_text = req.body?.result_text ? String(req.body.result_text) : null;
-  if (req.body?.first_team_side === 'opponent' || req.body?.first_team_side === 'rcb') {
-    match.first_team_side = req.body.first_team_side;
+
+  const sideRaw = String(req.body?.side ?? 'summary').toLowerCase();
+  const side: 'rcb' | 'opponent' | 'summary' =
+    sideRaw === 'rcb' ? 'rcb' : sideRaw === 'opponent' ? 'opponent' : 'summary';
+
+  if (side === 'summary') {
+    store.saveScoreboardSummary(id, {
+      toss_winner_id: req.body?.toss_winner_id ? Number(req.body.toss_winner_id) : null,
+      toss_elected: req.body?.toss_elected ? String(req.body.toss_elected) : null,
+      winner_team_id: req.body?.winner_team_id ? Number(req.body.winner_team_id) : null,
+      player_of_match_id: req.body?.player_of_match_id ? Number(req.body.player_of_match_id) : null,
+      status: req.body?.status ? String(req.body.status) : match.status,
+      result_text: req.body?.result_text ? String(req.body.result_text) : null,
+      first_team_side:
+        req.body?.first_team_side === 'opponent' || req.body?.first_team_side === 'rcb'
+          ? req.body.first_team_side
+          : undefined,
+    });
+    setAdminFlash(res, { success: 'Match result updated.' });
+    res.redirect(303, `/admin/scoreboards/${id}/edit?team=summary`);
+    return;
   }
-  match.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  store.rebuildIndexes();
-  store.saveSeed();
+
+  const batting = parseRepeaterArray(req.body?.batting).map((row) => ({
+    player_id: Number(row.player_id || 0),
+    dismissal: String(row.dismissal || 'not out'),
+    fielder_id: row.fielder_id ? Number(row.fielder_id) : null,
+    bowler_id: row.bowler_id ? Number(row.bowler_id) : null,
+    runs: Math.max(0, Number(row.runs || 0)),
+    balls: Math.max(0, Number(row.balls || 0)),
+    fours: Math.max(0, Number(row.fours || 0)),
+    sixes: Math.max(0, Number(row.sixes || 0)),
+  }));
+
+  const bowling = parseRepeaterArray(req.body?.bowling).map((row) => ({
+    player_id: Number(row.player_id || 0),
+    overs: String(row.overs || '0'),
+    maidens: Math.max(0, Number(row.maidens || 0)),
+    runs: Math.max(0, Number(row.runs || 0)),
+    wickets: Math.max(0, Number(row.wickets || 0)),
+    wides: Math.max(0, Number(row.wides || 0)),
+    noballs: Math.max(0, Number(row.noballs || 0)),
+  }));
+
+  const fow = parseRepeaterArray(req.body?.fow).map((row) => ({
+    wicket_no: String(row.wicket_no || ''),
+    player_id: Number(row.player_id || 0),
+    over: String(row.over || ''),
+    score: String(row.score || ''),
+  }));
+
+  const commentary = parseRepeaterArray(req.body?.commentary).map((row) => ({
+    over_number: String(row.over_number || ''),
+    score_at: String(row.score_at || ''),
+    ball_number: String(row.ball_number || ''),
+    ball_per_run: String(row.ball_per_run || ''),
+    description: String(row.description || ''),
+  }));
+
+  store.saveScoreboardSide(id, side, {
+    runs: Math.max(0, Math.min(999, Number(req.body?.runs || 0))),
+    wickets: Math.max(0, Math.min(10, Number(req.body?.wickets || 0))),
+    overs: req.body?.overs ? String(req.body.overs) : null,
+    byes: Math.max(0, Number(req.body?.byes || 0)),
+    leg_byes: Math.max(0, Number(req.body?.leg_byes || 0)),
+    wides: Math.max(0, Number(req.body?.wides || 0)),
+    no_balls: Math.max(0, Number(req.body?.no_balls || 0)),
+    batting,
+    bowling,
+    fow,
+    commentary,
+  });
+
   setAdminFlash(res, { success: 'Scoreboard updated.' });
-  res.redirect(303, `/admin/scoreboards/${id}/edit?team=${req.body?.side || 'summary'}`);
+  res.redirect(303, `/admin/scoreboards/${id}/edit?team=${side}`);
 });
 
 router.get('/live-scoring', (req, res) => {
@@ -1074,6 +1213,174 @@ router.get('/live-scoring', (req, res) => {
   });
 });
 
+function buildLiveConsolePayload(matchId: number) {
+  const match = store.matchesById.get(matchId);
+  if (!match) return null;
+  const rcbPlayers = store.getMatchSidePlayers(matchId, 'rcb').map((p) => ({
+    id: p.id,
+    name: p.name,
+    role: p.role || '',
+    photo: store.getPlayerPhotoUrl(p),
+    team_id: p.team_id,
+  }));
+  const opponentPlayers = store.getMatchSidePlayers(matchId, 'opponent').map((p) => ({
+    id: p.id,
+    name: p.name,
+    role: p.role || '',
+    photo: store.getPlayerPhotoUrl(p),
+    team_id: p.team_id,
+  }));
+  return {
+    match,
+    snapshot: buildLiveSnapshot(match, 'en'),
+    rcbPlayers,
+    opponentPlayers,
+    oppName: store.getDisplayOpponentName(match, 'en'),
+    rcbName: store.rcbTeam?.name || 'Real Challenger Boys',
+    rcbTeam: store.rcbTeam ?? null,
+    oppTeam: store.getMatchOpponentTeam(match) ?? null,
+    routeKey: store.getScoreboardRouteKey(match),
+  };
+}
+
+router.get('/live-scoring/:id', (req, res) => {
+  const data = buildLiveConsolePayload(Number(req.params.id));
+  if (!data) {
+    setAdminFlash(res, { error: 'Match not found.' });
+    res.redirect('/admin/live-scoring');
+    return;
+  }
+  res.render('backend/live-scores/show', data);
+});
+
+router.post('/live-scoring/:id/setup', (req, res) => {
+  const id = Number(req.params.id);
+  const match = store.matchesById.get(id);
+  if (!match) {
+    res.status(404).json({ ok: false, message: 'Match not found.' });
+    return;
+  }
+  const firstSide = req.body?.first_innings_side === 'opponent' ? 'opponent' : 'rcb';
+  const maxOvers = Number(req.body?.max_overs || 15);
+  const tossWinnerId = req.body?.toss_winner_id ? Number(req.body.toss_winner_id) : null;
+  const tossDecision = req.body?.toss_decision ? String(req.body.toss_decision) : null;
+  store.setupLiveSession(id, {
+    first_innings_side: firstSide,
+    max_overs: maxOvers,
+    toss_winner_id: tossWinnerId,
+    toss_decision: tossDecision,
+  });
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/players', (req, res) => {
+  const id = Number(req.params.id);
+  const result = store.updateLivePlayers(id, {
+    striker_id: req.body?.striker_id ? Number(req.body.striker_id) : null,
+    non_striker_id: req.body?.non_striker_id ? Number(req.body.non_striker_id) : null,
+    bowler_id: req.body?.bowler_id ? Number(req.body.bowler_id) : null,
+  });
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/swap-strike', (req, res) => {
+  const id = Number(req.params.id);
+  const result = store.swapLiveStrike(id);
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/deliveries', (req, res) => {
+  const id = Number(req.params.id);
+  const result = store.recordLiveDelivery(id, {
+    runs: Number(req.body?.runs ?? 0),
+    extra_type: req.body?.extra_type ? String(req.body.extra_type) : null,
+    is_wicket: Boolean(req.body?.is_wicket),
+    dismissal_type: req.body?.dismissal_type ? String(req.body.dismissal_type) : null,
+    dismissed_player_id: req.body?.dismissed_player_id ? Number(req.body.dismissed_player_id) : null,
+    fielder_id: req.body?.fielder_id ? Number(req.body.fielder_id) : null,
+    commentary: req.body?.commentary ? String(req.body.commentary) : null,
+  });
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/undo', (req, res) => {
+  const id = Number(req.params.id);
+  const result = store.undoLiveDelivery(id);
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/second-innings', (req, res) => {
+  const id = Number(req.params.id);
+  const result = store.startSecondInnings(id, {
+    max_overs: req.body?.max_overs ? Number(req.body.max_overs) : undefined,
+  });
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/toss', (req, res) => {
+  const id = Number(req.params.id);
+  const result = store.updateLiveToss(id, {
+    toss_winner_id: req.body?.toss_winner_id ? Number(req.body.toss_winner_id) : null,
+    toss_decision: req.body?.toss_decision ? String(req.body.toss_decision) : null,
+    max_overs: req.body?.max_overs ? Number(req.body.max_overs) : undefined,
+  });
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/note', (req, res) => {
+  const id = Number(req.params.id);
+  const result = store.saveLiveNote(id, req.body?.note !== undefined ? String(req.body.note) : null);
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/finish', (req, res) => {
+  const id = Number(req.params.id);
+  const winnerSide =
+    req.body?.winner_side === 'opponent'
+      ? 'opponent'
+      : req.body?.winner_side === 'tie'
+        ? 'tie'
+        : 'rcb';
+  const result = store.finishLiveMatch(id, {
+    winner_side: winnerSide,
+    player_of_match_id: req.body?.player_of_match_id ? Number(req.body.player_of_match_id) : null,
+    result_text: req.body?.result_text ? String(req.body.result_text) : null,
+  });
+  if (!result.ok) {
+    res.status(422).json(result);
+    return;
+  }
+  res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
 // ========================
 // NEWS / GALLERY / SPONSORS / FAQS / SLIDERS / ROLE ICONS / LOCATIONS / APPLICATIONS / PAGES
 // ========================
@@ -1093,22 +1400,47 @@ router.get('/news/create', (_req, res) => {
 });
 
 router.post('/news', (req, res) => {
-  const title = String(req.body?.title ?? '').trim();
-  if (!title) {
-    res.redirect(303, '/admin/news/create');
-    return;
-  }
-  store.saveNewsPost(null, {
-    title,
-    title_bn: req.body?.title_bn ? String(req.body.title_bn) : null,
-    excerpt: req.body?.excerpt ? String(req.body.excerpt) : null,
-    excerpt_bn: req.body?.excerpt_bn ? String(req.body.excerpt_bn) : null,
-    content: req.body?.content ? String(req.body.content) : null,
-    content_bn: req.body?.content_bn ? String(req.body.content_bn) : null,
-    published_at: req.body?.published_at ? String(req.body.published_at) : null,
+  newsUpload.single('image')(req, res, (uploadErr) => {
+    if (uploadErr) {
+      setAdminFlash(res, { error: uploadErr.message || 'Invalid image upload.' });
+      res.redirect(303, '/admin/news/create');
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const title = String(body.title ?? '').trim();
+    if (!title) {
+      res.redirect(303, '/admin/news/create');
+      return;
+    }
+    const labels = Array.isArray(body['detail_labels[]'] ?? body.detail_labels)
+      ? ((body['detail_labels[]'] ?? body.detail_labels) as unknown[])
+      : body.detail_labels
+        ? [body.detail_labels]
+        : [];
+    const values = Array.isArray(body['detail_values[]'] ?? body.detail_values)
+      ? ((body['detail_values[]'] ?? body.detail_values) as unknown[])
+      : body.detail_values
+        ? [body.detail_values]
+        : [];
+    const details = labels
+      .map((lbl, idx) => ({ label: String(lbl ?? '').trim(), value: String(values[idx] ?? '').trim() }))
+      .filter((r) => r.label !== '' && r.value !== '');
+
+    const image = req.file ? `images/news/${req.file.filename}` : null;
+    store.saveNewsPost(null, {
+      title,
+      title_bn: body.title_bn ? String(body.title_bn) : null,
+      excerpt: body.excerpt ? String(body.excerpt) : null,
+      excerpt_bn: body.excerpt_bn ? String(body.excerpt_bn) : null,
+      content: body.content ? String(body.content) : null,
+      content_bn: body.content_bn ? String(body.content_bn) : null,
+      image,
+      published_at: body.published_at ? String(body.published_at) : null,
+      details,
+    });
+    setAdminFlash(res, { success: 'News saved.' });
+    res.redirect(303, '/admin/news');
   });
-  setAdminFlash(res, { success: 'News saved.' });
-  res.redirect(303, '/admin/news');
 });
 
 router.get('/news/:id/edit', (req, res) => {
@@ -1121,21 +1453,48 @@ router.get('/news/:id/edit', (req, res) => {
 });
 
 router.post('/news/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const title = String(req.body?.title ?? '').trim();
-  if (title) {
-    store.saveNewsPost(id, {
-      title,
-      title_bn: req.body?.title_bn ? String(req.body.title_bn) : null,
-      excerpt: req.body?.excerpt ? String(req.body.excerpt) : null,
-      excerpt_bn: req.body?.excerpt_bn ? String(req.body.excerpt_bn) : null,
-      content: req.body?.content ? String(req.body.content) : null,
-      content_bn: req.body?.content_bn ? String(req.body.content_bn) : null,
-      published_at: req.body?.published_at ? String(req.body.published_at) : null,
-    });
-    setAdminFlash(res, { success: 'News updated.' });
-  }
-  res.redirect(303, '/admin/news');
+  newsUpload.single('image')(req, res, (uploadErr) => {
+    const id = Number(req.params.id);
+    if (uploadErr) {
+      setAdminFlash(res, { error: uploadErr.message || 'Invalid image upload.' });
+      res.redirect(303, `/admin/news/${id}/edit`);
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const title = String(body.title ?? '').trim();
+    if (title) {
+      const labels = Array.isArray(body['detail_labels[]'] ?? body.detail_labels)
+        ? ((body['detail_labels[]'] ?? body.detail_labels) as unknown[])
+        : body.detail_labels
+          ? [body.detail_labels]
+          : [];
+      const values = Array.isArray(body['detail_values[]'] ?? body.detail_values)
+        ? ((body['detail_values[]'] ?? body.detail_values) as unknown[])
+        : body.detail_values
+          ? [body.detail_values]
+          : [];
+      const details = labels
+        .map((lbl, idx) => ({ label: String(lbl ?? '').trim(), value: String(values[idx] ?? '').trim() }))
+        .filter((r) => r.label !== '' && r.value !== '');
+
+      const updateInput: Parameters<typeof store.saveNewsPost>[1] = {
+        title,
+        title_bn: body.title_bn ? String(body.title_bn) : null,
+        excerpt: body.excerpt ? String(body.excerpt) : null,
+        excerpt_bn: body.excerpt_bn ? String(body.excerpt_bn) : null,
+        content: body.content ? String(body.content) : null,
+        content_bn: body.content_bn ? String(body.content_bn) : null,
+        published_at: body.published_at ? String(body.published_at) : null,
+        details,
+      };
+      if (req.file) {
+        updateInput.image = `images/news/${req.file.filename}`;
+      }
+      store.saveNewsPost(id, updateInput);
+      setAdminFlash(res, { success: 'News updated.' });
+    }
+    res.redirect(303, '/admin/news');
+  });
 });
 
 router.post('/news/:id/delete', (req, res) => {
@@ -1470,7 +1829,25 @@ router.get('/applications', (req, res) => {
   const q = filterSearch.toLowerCase();
   const list = [...store.playerApplications]
     .filter((a) => !q || a.name.toLowerCase().includes(q) || a.phone.toLowerCase().includes(q) || String(a.email ?? '').toLowerCase().includes(q))
-    .sort((a, b) => b.id - a.id);
+    .sort((a, b) => b.id - a.id)
+    .map((app) => {
+      const presDistrict = app.present_district_id ? store.locationsById.get(app.present_district_id)?.name : null;
+      const presThana = app.present_thana_id ? store.locationsById.get(app.present_thana_id)?.name : null;
+      const permDistrict = app.permanent_district_id ? store.locationsById.get(app.permanent_district_id)?.name : null;
+      const permThana = app.permanent_thana_id ? store.locationsById.get(app.permanent_thana_id)?.name : null;
+      const presentAddress = [app.present_village, app.present_post_office, presThana, presDistrict]
+        .filter((x) => x && String(x).trim() !== '')
+        .join(', ');
+      const permanentAddress = [app.permanent_village, app.permanent_post_office, permThana, permDistrict]
+        .filter((x) => x && String(x).trim() !== '')
+        .join(', ');
+      return {
+        ...app,
+        photoUrl: app.photo ? normalizeAssetPath(app.photo) : null,
+        presentAddress: presentAddress || '—',
+        permanentAddress: permanentAddress || '—',
+      };
+    });
   const applications = paginate(list, req.query.page, filterLimit, '/admin/applications', req.query as Record<string, unknown>);
   res.render('backend/applications/index', { applications, filterLimit, filterSearch });
 });
@@ -1508,20 +1885,66 @@ router.get('/pages/about', (_req, res) => {
       bn: store.getSetting(`${s.key}_bn`) ?? t('bn', `site.about.${shortKey}`),
     };
   });
+  let customSections: Array<{ title: string; title_bn: string; body: string; body_bn: string }> = [];
+  try {
+    const parsed = JSON.parse(store.getSetting('about_custom_sections', '[]') ?? '[]');
+    if (Array.isArray(parsed)) {
+      customSections = parsed.map((sec: Record<string, unknown>) => ({
+        title: String(sec.title ?? ''),
+        title_bn: String(sec.title_bn ?? ''),
+        body: String(sec.body ?? ''),
+        body_bn: String(sec.body_bn ?? ''),
+      }));
+    }
+  } catch {
+    customSections = [];
+  }
+  const defaultAboutImage = 'images/about/about-1760654278-9326.webp';
+  const currentAboutImage = store.getSetting('about_image', defaultAboutImage) || defaultAboutImage;
   res.render('backend/pages/about', {
     sections,
     since: store.getSetting('about_since') ?? '2004',
+    aboutImage: currentAboutImage,
+    defaultAboutImage,
+    customSections,
   });
 });
 
 router.post('/pages/about', (req, res) => {
-  store.setSetting('about_since', req.body?.about_since ? String(req.body.about_since) : null);
-  for (const key of ['about_who_text', 'about_believe_text', 'about_mission_text', 'about_vision_text', 'about_home_text']) {
-    if (req.body?.[key] !== undefined) store.setSetting(key, String(req.body[key]));
-    if (req.body?.[`${key}_bn`] !== undefined) store.setSetting(`${key}_bn`, String(req.body[`${key}_bn`]));
-  }
-  setAdminFlash(res, { success: 'About page updated.' });
-  res.redirect(303, '/admin/pages/about');
+  aboutUpload.single('about_image')(req, res, (uploadErr) => {
+    if (uploadErr) {
+      setAdminFlash(res, { error: uploadErr.message || 'Invalid image upload.' });
+      res.redirect(303, '/admin/pages/about');
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    store.setSetting('about_since', body.about_since ? String(body.about_since) : null, true);
+    for (const key of ['about_who_text', 'about_believe_text', 'about_mission_text', 'about_vision_text', 'about_home_text']) {
+      if (body[key] !== undefined) store.setSetting(key, String(body[key]), true);
+      if (body[`${key}_bn`] !== undefined) store.setSetting(`${key}_bn`, String(body[`${key}_bn`]), true);
+    }
+
+    if (body.reset_about_image === '1' || body.reset_about_image === 'on') {
+      store.deleteSetting('about_image', true);
+    } else if (req.file) {
+      store.setSetting('about_image', `images/about/${req.file.filename}`, true);
+    }
+
+    const rawSections = parseRepeaterArray(body.custom_sections);
+    const cleanedSections = rawSections
+      .map((sec) => ({
+        title: String(sec.title ?? '').trim(),
+        title_bn: String(sec.title_bn ?? '').trim(),
+        body: String(sec.body ?? '').trim(),
+        body_bn: String(sec.body_bn ?? '').trim(),
+      }))
+      .filter((sec) => sec.title !== '' || sec.body !== '' || sec.title_bn !== '' || sec.body_bn !== '');
+    store.setSetting('about_custom_sections', JSON.stringify(cleanedSections), true);
+
+    store.saveSeed();
+    setAdminFlash(res, { success: 'About page updated.' });
+    res.redirect(303, '/admin/pages/about');
+  });
 });
 
 router.get('/pages/contact', (_req, res) => {
@@ -1656,6 +2079,10 @@ router.get('/permissions', (_req, res) => {
 // ========================
 // SETTINGS & DATABASE EXPORT
 // ========================
+router.get('/setting', (_req, res) => {
+  res.redirect('/admin/settings');
+});
+
 router.get('/settings', (_req, res) => {
   const cfg = store.getSiteConfig('en');
   const customSettings = store.getCustomSettings(RESERVED_SITE_SETTING_KEYS);

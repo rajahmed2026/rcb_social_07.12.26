@@ -1,27 +1,21 @@
 <%- include('../partials/layout-start', { pageTitle: t('site.admin.settings'), activeRoute: 'admin.settings.edit' }) %>
 
 <div class="apl-head">
-    <h2 class="apl-title"><i class="fas fa-gear apl-title-ico"></i> <%= t('site.admin.settings') %></h2>
+    <h2 class="apl-title"><i class="fas fa-gear apl-title-ico"></i> Edit Settings</h2>
     <nav>
         <ol class="apl-crumb">
             <li><a class="apl-crumb-link" href="/admin"><%= t('site.admin.dashboard') %> /</a></li>
-            <li class="apl-crumb-current"><%= t('site.admin.settings') %></li>
+            <li class="apl-crumb-current">Edit Settings</li>
         </ol>
     </nav>
 </div>
 
-<div class="apl-tabs-row">
-    <div class="apl-tabs">
-        <a href="/admin/settings" class="apl-tab active"><i class="fas fa-sliders"></i> Edit Settings</a>
-    </div>
-    <div class="apl-tabs-actions">
-        <a href="/" target="_blank" class="apl-exportbtn"><i class="fas fa-arrow-up-right-from-square"></i> <%= t('site.admin.view_page') %></a>
-    </div>
-</div>
-
 <form method="POST" action="/admin/settings" enctype="multipart/form-data" id="siteSettingsForm">
     <div class="apf-card" style="margin-bottom:24px;">
-        <h3 class="apf-heading"><i class="fas fa-globe apf-heading-ico"></i> Edit Settings</h3>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #f1f5f9;">
+            <h3 class="apf-heading" style="margin:0;padding:0;border:0;"><i class="fas fa-globe apf-heading-ico"></i> Edit Settings</h3>
+            <a href="/" target="_blank" class="apl-exportbtn"><i class="fas fa-arrow-up-right-from-square"></i> <%= t('site.admin.view_page') %></a>
+        </div>
 
         <!-- Site Name & Email -->
         <div class="apf-row">

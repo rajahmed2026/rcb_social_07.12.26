@@ -180,6 +180,11 @@
                             <% } %>
                         </div>
                         <div class="rm-actions">
+                            <% if (match.status === 'live' || match.status === 'upcoming') { %>
+                                <a href="/admin/live-scoring/<%= match.id %>" class="rm-act" title="<%= t('site.live_score.admin_title') %>" style="color:#dc2626;border-color:#fecaca;background:#fef2f2;">
+                                    <i class="fas fa-broadcast-tower"></i>
+                                </a>
+                            <% } %>
                             <a href="/admin/matches/<%= match.id %>/edit" class="rm-act" title="<%= t('site.admin.edit') %>">
                                 <i class="fas fa-edit"></i>
                             </a>

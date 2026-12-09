@@ -30,7 +30,7 @@ import type {
   UserRow,
 } from './types.js';
 import { formatDate, t, type Locale } from './i18n.js';
-import { formatTeamDisplayName, slugify } from './utils.js';
+import { ballsToOversText, formatTeamDisplayName, slugify } from './utils.js';
 
 const seedPath = path.resolve(process.cwd(), 'data', 'seed.json');
 const rawSeed: SeedData = JSON.parse(fs.readFileSync(seedPath, 'utf8')) as SeedData;
@@ -54,12 +54,12 @@ export class MemoryStore {
   readonly players: PlayerRow[] = rawSeed.players ?? [];
   readonly matches: MatchRow[] = rawSeed.matches ?? [];
   matchSquads: MatchSquadRow[] = rawSeed.match_squad ?? [];
-  readonly matchStats: MatchPlayerStatRow[] = rawSeed.match_player_stats ?? [];
-  readonly matchExtras: MatchExtraRow[] = rawSeed.match_extras ?? [];
-  readonly matchFow: MatchFallOfWicketRow[] = rawSeed.match_fall_of_wickets ?? [];
-  readonly matchCommentaries: MatchCommentaryRow[] = rawSeed.match_commentaries ?? [];
-  readonly liveSessions: LiveScoreSessionRow[] = rawSeed.live_score_sessions ?? [];
-  readonly liveDeliveries: LiveScoreDeliveryRow[] = rawSeed.live_score_deliveries ?? [];
+  matchStats: MatchPlayerStatRow[] = rawSeed.match_player_stats ?? [];
+  matchExtras: MatchExtraRow[] = rawSeed.match_extras ?? [];
+  matchFow: MatchFallOfWicketRow[] = rawSeed.match_fall_of_wickets ?? [];
+  matchCommentaries: MatchCommentaryRow[] = rawSeed.match_commentaries ?? [];
+  liveSessions: LiveScoreSessionRow[] = rawSeed.live_score_sessions ?? [];
+  liveDeliveries: LiveScoreDeliveryRow[] = rawSeed.live_score_deliveries ?? [];
   readonly newsPosts: NewsPostRow[] = rawSeed.news_posts ?? [];
   readonly galleryPhotos: GalleryPhotoRow[] = rawSeed.gallery_photos ?? [];
   readonly sliders: SliderRow[] = rawSeed.sliders ?? [];
@@ -1054,6 +1054,7 @@ export class MemoryStore {
     excerpt_bn?: string | null;
     content?: string | null;
     content_bn?: string | null;
+    image?: string | null;
     published_at?: string | null;
     details?: Array<{ label?: string; value?: string }>;
   }): NewsPostRow {
@@ -1067,8 +1068,9 @@ export class MemoryStore {
       post.excerpt_bn = input.excerpt_bn?.trim() || null;
       post.content = input.content || null;
       post.content_bn = input.content_bn || null;
+      if (input.image !== undefined) post.image = input.image;
       if (input.published_at) post.published_at = input.published_at;
-      if (input.details) post.details = input.details;
+      if (input.details !== undefined) post.details = input.details;
       post.updated_at = now;
     } else {
       const maxId = this.newsPosts.reduce((m, n) => Math.max(m, n.id), 0);
@@ -1085,7 +1087,7 @@ export class MemoryStore {
         excerpt_bn: input.excerpt_bn?.trim() || null,
         content: input.content || null,
         content_bn: input.content_bn || null,
-        image: null,
+        image: input.image ?? null,
         published_at: input.published_at || now,
         details: input.details ?? [],
         created_at: now,
@@ -1492,6 +1494,702 @@ export class MemoryStore {
     this.rebuildIndexes();
     this.saveSeed();
     return true;
+  }
+
+  // ===== Live Scoring Console Mutations =====
+  getMatchSidePlayers(matchId: number, side: 'rcb' | 'opponent'): PlayerRow[] {
+    const match = this.matchesById.get(matchId);
+    const split = this.getMatchSquadSplit(matchId);
+    const squadPlayers = (side === 'rcb' ? split.rcb : split.opponent).map((s) => s.player);
+    if (squadPlayers.length > 0) return squadPlayers;
+
+    const rcbId = this.rcbTeam?.id ?? 1;
+    const targetTeamId = side === 'rcb' ? rcbId : (match?.opponent_team_id ?? null);
+    if (!targetTeamId) return [];
+    return [...this.players]
+      .filter((p) => p.team_id === targetTeamId && normalizeBool(p.status))
+      .sort((a, b) => a.id - b.id);
+  }
+
+  private computeLiveInningsTotals(matchId: number, inningsNumber: number) {
+    const dels = this.liveDeliveries.filter(
+      (d) => d.match_id === matchId && d.innings_number === inningsNumber,
+    );
+    let runs = 0;
+    let wickets = 0;
+    let legalBalls = 0;
+    let extras = 0;
+    let previousOverBowlerId: number | null = null;
+    for (const d of dels) {
+      runs += Number(d.batter_runs ?? 0) + Number(d.extra_runs ?? 0);
+      extras += Number(d.extra_runs ?? 0);
+      if (normalizeBool(d.is_wicket)) wickets++;
+      if (normalizeBool(d.legal_ball)) legalBalls++;
+    }
+    const currentOverNumber = Math.floor(legalBalls / 6) + 1;
+    const currentOverBalls = legalBalls % 6;
+    if (currentOverNumber > 1 && currentOverBalls === 0) {
+      const lastLegal = [...dels].reverse().find((d) => normalizeBool(d.legal_ball));
+      previousOverBowlerId = lastLegal?.bowler_id ?? null;
+    }
+    return {
+      runs,
+      wickets,
+      legalBalls,
+      overs: ballsToOversText(legalBalls),
+      extras,
+      count: dels.length,
+      previousOverBowlerId,
+    };
+  }
+
+  syncMatchScoresFromLive(matchId: number): void {
+    const match = this.matchesById.get(matchId);
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!match || !session || !session.first_innings_side) return;
+
+    const firstSide = session.first_innings_side === 'opponent' ? 'opponent' : 'rcb';
+    const secondSide = firstSide === 'rcb' ? 'opponent' : 'rcb';
+    const inn1 = this.computeLiveInningsTotals(matchId, 1);
+    const inn2 = this.computeLiveInningsTotals(matchId, 2);
+
+    const setSideScore = (side: 'rcb' | 'opponent', score: string | null, overs: string | null, extras: number | null) => {
+      if (side === 'rcb') {
+        match.rcb_score = score;
+        match.rcb_overs = overs;
+        match.rcb_extras = extras;
+      } else {
+        match.opponent_score = score;
+        match.opponent_overs = overs;
+        match.opponent_extras = extras;
+      }
+    };
+
+    setSideScore(firstSide, `${inn1.runs}-${inn1.wickets}`, inn1.overs, inn1.extras);
+    if (session.innings_number >= 2 || inn2.count > 0) {
+      setSideScore(secondSide, `${inn2.runs}-${inn2.wickets}`, inn2.overs, inn2.extras);
+    }
+    match.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  }
+
+  setupLiveSession(
+    matchId: number,
+    input: {
+      first_innings_side: 'rcb' | 'opponent';
+      max_overs: number;
+      toss_winner_id?: number | null;
+      toss_decision?: string | null;
+    },
+  ): LiveScoreSessionRow {
+    const match = this.matchesById.get(matchId);
+    if (!match) throw new Error('Match not found');
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const maxOvers = Math.max(1, Math.min(99, Number(input.max_overs) || 15));
+    const firstSide = input.first_innings_side === 'opponent' ? 'opponent' : 'rcb';
+
+    let session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!session) {
+      const maxId = this.liveSessions.reduce((m, s) => Math.max(m, s.id), 0);
+      session = {
+        id: maxId + 1,
+        match_id: matchId,
+        status: 'live',
+        completion_reason: null,
+        innings_number: 1,
+        max_overs: maxOvers,
+        batting_side: firstSide,
+        first_innings_side: firstSide,
+        target: null,
+        striker_id: null,
+        non_striker_id: null,
+        bowler_id: null,
+        toss_winner_id: input.toss_winner_id ?? null,
+        toss_decision: input.toss_decision || null,
+        note: null,
+        version: 1,
+        started_at: now,
+        completed_at: null,
+      };
+      this.liveSessions.push(session);
+    } else {
+      session.status = 'live';
+      session.completion_reason = null;
+      session.innings_number = 1;
+      session.max_overs = maxOvers;
+      session.batting_side = firstSide;
+      session.first_innings_side = firstSide;
+      session.target = null;
+      session.toss_winner_id = input.toss_winner_id ?? null;
+      session.toss_decision = input.toss_decision || null;
+      session.started_at = session.started_at || now;
+      session.completed_at = null;
+      session.version = (session.version ?? 0) + 1;
+    }
+
+    match.status = 'live';
+    match.first_team_side = firstSide;
+    match.toss_winner_id = input.toss_winner_id ?? null;
+    match.toss_elected = input.toss_decision || null;
+
+    this.syncMatchScoresFromLive(matchId);
+    this.rebuildIndexes();
+    this.saveSeed();
+    return session;
+  }
+
+  updateLivePlayers(
+    matchId: number,
+    input: { striker_id?: number | null; non_striker_id?: number | null; bowler_id?: number | null },
+  ): { ok: boolean; message?: string } {
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!session) return { ok: false, message: 'Live session not found.' };
+
+    const striker = input.striker_id ? Number(input.striker_id) : null;
+    const nonStriker = input.non_striker_id ? Number(input.non_striker_id) : null;
+    const bowler = input.bowler_id ? Number(input.bowler_id) : null;
+
+    if (striker && nonStriker && striker === nonStriker) {
+      return { ok: false, message: 'Striker and non-striker must be different players.' };
+    }
+
+    const totals = this.computeLiveInningsTotals(matchId, session.innings_number);
+    if (bowler && totals.previousOverBowlerId && bowler === totals.previousOverBowlerId) {
+      return { ok: false, message: 'The same bowler cannot bowl consecutive overs.' };
+    }
+
+    session.striker_id = striker;
+    session.non_striker_id = nonStriker;
+    session.bowler_id = bowler;
+    session.version = (session.version ?? 0) + 1;
+
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  swapLiveStrike(matchId: number): { ok: boolean; message?: string } {
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!session) return { ok: false, message: 'Live session not found.' };
+    const tmp = session.striker_id;
+    session.striker_id = session.non_striker_id;
+    session.non_striker_id = tmp;
+    session.version = (session.version ?? 0) + 1;
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  recordLiveDelivery(
+    matchId: number,
+    input: {
+      runs: number;
+      extra_type?: string | null;
+      is_wicket?: boolean;
+      dismissal_type?: string | null;
+      dismissed_player_id?: number | null;
+      fielder_id?: number | null;
+      commentary?: string | null;
+    },
+  ): { ok: boolean; message?: string } {
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!session) return { ok: false, message: 'Live session not found.' };
+    if (session.status !== 'live') {
+      return { ok: false, message: 'The current innings is not active.' };
+    }
+    if (!session.striker_id || !session.non_striker_id || !session.bowler_id) {
+      return { ok: false, message: 'Select both batters and a bowler before recording a delivery.' };
+    }
+    if (session.striker_id === session.non_striker_id) {
+      return { ok: false, message: 'Striker and non-striker must be different players.' };
+    }
+
+    const preTotals = this.computeLiveInningsTotals(matchId, session.innings_number);
+    if (preTotals.previousOverBowlerId && session.bowler_id === preTotals.previousOverBowlerId) {
+      return { ok: false, message: 'Select the next bowler for the new over.' };
+    }
+
+    const rawRuns = Math.max(0, Math.min(20, Number(input.runs) || 0));
+    const extraType = ['wide', 'no_ball', 'bye', 'leg_bye'].includes(String(input.extra_type || ''))
+      ? String(input.extra_type)
+      : null;
+
+    let batterRuns = 0;
+    let extraRuns = 0;
+    let legalBall = 1;
+
+    if (extraType === 'wide') {
+      extraRuns = 1 + rawRuns;
+      legalBall = 0;
+    } else if (extraType === 'no_ball') {
+      extraRuns = 1;
+      batterRuns = rawRuns;
+      legalBall = 0;
+    } else if (extraType === 'bye' || extraType === 'leg_bye') {
+      extraRuns = rawRuns;
+      legalBall = 1;
+    } else {
+      batterRuns = rawRuns;
+      legalBall = 1;
+    }
+
+    const isWicket = Boolean(input.is_wicket);
+    const validDismissals = ['bowled', 'caught', 'lbw', 'run_out', 'stumped', 'caught_and_bowled', 'hit_wicket'];
+    let dismissalType = isWicket && validDismissals.includes(String(input.dismissal_type || ''))
+      ? String(input.dismissal_type)
+      : null;
+
+    if (isWicket && !dismissalType) {
+      dismissalType = 'bowled';
+    }
+
+    let fielderId: number | null = input.fielder_id ? Number(input.fielder_id) : null;
+    if (isWicket && dismissalType === 'caught_and_bowled') {
+      fielderId = session.bowler_id;
+    }
+    if (isWicket && ['caught', 'run_out', 'stumped'].includes(dismissalType || '') && !fielderId) {
+      return { ok: false, message: 'Select the fielder for this dismissal.' };
+    }
+
+    let dismissedPlayerId: number | null = null;
+    if (isWicket) {
+      const requestedDismissed = input.dismissed_player_id ? Number(input.dismissed_player_id) : session.striker_id;
+      dismissedPlayerId =
+        dismissalType === 'run_out' &&
+        (requestedDismissed === session.striker_id || requestedDismissed === session.non_striker_id)
+          ? requestedDismissed
+          : session.striker_id;
+    }
+
+    const maxId = this.liveDeliveries.reduce((m, d) => Math.max(m, d.id), 0);
+    const innDels = this.liveDeliveries.filter(
+      (d) => d.match_id === matchId && d.innings_number === session.innings_number,
+    );
+    const nextSeq = innDels.reduce((m, d) => Math.max(m, d.sequence), 0) + 1;
+
+    const delivery: LiveScoreDeliveryRow = {
+      id: maxId + 1,
+      match_id: matchId,
+      innings_number: session.innings_number,
+      sequence: nextSeq,
+      batting_side: session.batting_side === 'opponent' ? 'opponent' : 'rcb',
+      striker_id: session.striker_id,
+      non_striker_id: session.non_striker_id,
+      bowler_id: session.bowler_id,
+      batter_runs: batterRuns,
+      extra_type: extraType,
+      extra_runs: extraRuns,
+      is_wicket: isWicket ? 1 : 0,
+      dismissal_type: dismissalType,
+      dismissed_player_id: dismissedPlayerId,
+      fielder_id: fielderId,
+      legal_ball: legalBall,
+      commentary: input.commentary ? String(input.commentary).trim() || null : null,
+    };
+
+    this.liveDeliveries.push(delivery);
+
+    // Strike rotation for odd ran runs
+    const ranRuns =
+      extraType === 'wide'
+        ? Math.max(0, extraRuns - 1)
+        : extraType === 'bye' || extraType === 'leg_bye'
+          ? extraRuns
+          : batterRuns;
+
+    let strikerId: number | null = session.striker_id;
+    let nonStrikerId: number | null = session.non_striker_id;
+    let bowlerId: number | null = session.bowler_id;
+
+    if (ranRuns % 2 === 1) {
+      const tmp = strikerId;
+      strikerId = nonStrikerId;
+      nonStrikerId = tmp;
+    }
+
+    if (isWicket && dismissedPlayerId) {
+      if (dismissedPlayerId === strikerId) strikerId = null;
+      else if (dismissedPlayerId === nonStrikerId) nonStrikerId = null;
+    }
+
+    const postTotals = this.computeLiveInningsTotals(matchId, session.innings_number);
+
+    // End of over swaps crease and clears bowler
+    if (legalBall === 1 && postTotals.legalBalls > 0 && postTotals.legalBalls % 6 === 0) {
+      const tmp = strikerId;
+      strikerId = nonStrikerId;
+      nonStrikerId = tmp;
+      bowlerId = null;
+    }
+
+    session.striker_id = strikerId;
+    session.non_striker_id = nonStrikerId;
+    session.bowler_id = bowlerId;
+
+    const allOut = postTotals.wickets >= 10;
+    const oversDone = postTotals.legalBalls >= session.max_overs * 6;
+    const targetChased =
+      session.innings_number === 2 && session.target != null && postTotals.runs >= session.target;
+
+    if (session.innings_number === 1 && (allOut || oversDone)) {
+      session.status = 'innings_break';
+      session.completion_reason = allOut ? 'all_out' : 'overs';
+      session.striker_id = null;
+      session.non_striker_id = null;
+      session.bowler_id = null;
+    } else if (session.innings_number === 2 && (targetChased || allOut || oversDone)) {
+      session.status = 'innings_break';
+      session.completion_reason = targetChased ? 'target' : allOut ? 'all_out' : 'overs';
+    }
+
+    session.version = (session.version ?? 0) + 1;
+    this.syncMatchScoresFromLive(matchId);
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  undoLiveDelivery(matchId: number): { ok: boolean; message?: string } {
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!session) return { ok: false, message: 'Live session not found.' };
+
+    const innDels = this.liveDeliveries
+      .filter((d) => d.match_id === matchId && d.innings_number === session.innings_number)
+      .sort((a, b) => a.sequence - b.sequence || a.id - b.id);
+
+    const last = innDels[innDels.length - 1];
+    if (!last) {
+      return { ok: false, message: 'No deliveries to undo in this innings.' };
+    }
+
+    this.liveDeliveries = this.liveDeliveries.filter((d) => d.id !== last.id);
+    session.status = 'live';
+    session.completion_reason = null;
+    session.completed_at = null;
+    session.striker_id = last.striker_id;
+    session.non_striker_id = last.non_striker_id;
+    session.bowler_id = last.bowler_id;
+    session.version = (session.version ?? 0) + 1;
+
+    const match = this.matchesById.get(matchId);
+    if (match && match.status === 'completed') {
+      match.status = 'live';
+    }
+
+    this.syncMatchScoresFromLive(matchId);
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  startSecondInnings(matchId: number, input?: { max_overs?: number }): { ok: boolean; message?: string } {
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!session) return { ok: false, message: 'Live session not found.' };
+
+    const inn1 = this.computeLiveInningsTotals(matchId, 1);
+    const secondSide = session.first_innings_side === 'opponent' ? 'rcb' : 'opponent';
+    if (input?.max_overs && Number(input.max_overs) > 0) {
+      session.max_overs = Math.max(1, Math.min(99, Number(input.max_overs)));
+    }
+
+    session.innings_number = 2;
+    session.batting_side = secondSide;
+    session.target = inn1.runs + 1;
+    session.status = 'live';
+    session.completion_reason = null;
+    session.striker_id = null;
+    session.non_striker_id = null;
+    session.bowler_id = null;
+    session.version = (session.version ?? 0) + 1;
+
+    this.syncMatchScoresFromLive(matchId);
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  updateLiveToss(
+    matchId: number,
+    input: { toss_winner_id?: number | null; toss_decision?: string | null; max_overs?: number },
+  ): { ok: boolean; message?: string } {
+    const match = this.matchesById.get(matchId);
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!match || !session) return { ok: false, message: 'Live session not found.' };
+
+    session.toss_winner_id = input.toss_winner_id ?? null;
+    session.toss_decision = input.toss_decision || null;
+    if (input.max_overs && Number(input.max_overs) > 0) {
+      session.max_overs = Math.max(1, Math.min(99, Number(input.max_overs)));
+    }
+    session.version = (session.version ?? 0) + 1;
+
+    match.toss_winner_id = session.toss_winner_id;
+    match.toss_elected = session.toss_decision;
+    match.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  saveLiveNote(matchId: number, note: string | null): { ok: boolean; message?: string } {
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!session) return { ok: false, message: 'Live session not found.' };
+    session.note = note ? String(note).trim() || null : null;
+    session.version = (session.version ?? 0) + 1;
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  finishLiveMatch(
+    matchId: number,
+    input: { winner_side: 'rcb' | 'opponent' | 'tie'; player_of_match_id?: number | null; result_text?: string | null },
+  ): { ok: boolean; message?: string } {
+    const match = this.matchesById.get(matchId);
+    const session = this.liveSessions.find((s) => s.match_id === matchId);
+    if (!match || !session) return { ok: false, message: 'Live session not found.' };
+
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const rcbId = this.rcbTeam?.id ?? 1;
+    const oppId = match.opponent_team_id ?? null;
+    const pomId = input.player_of_match_id ? Number(input.player_of_match_id) : null;
+
+    if (pomId && (input.winner_side === 'rcb' || input.winner_side === 'opponent')) {
+      const pomPlayer = this.playersById.get(pomId);
+      const winningTeamId = input.winner_side === 'rcb' ? rcbId : oppId;
+      if (pomPlayer && winningTeamId && pomPlayer.team_id !== winningTeamId) {
+        return { ok: false, message: 'Player of the match must belong to the winning team.' };
+      }
+    }
+
+    session.status = 'completed';
+    session.completion_reason = session.completion_reason || 'manual';
+    session.completed_at = now;
+    session.version = (session.version ?? 0) + 1;
+
+    match.status = 'completed';
+    match.won = input.winner_side === 'rcb' ? 1 : input.winner_side === 'opponent' ? 0 : null;
+    match.winner_team_id = input.winner_side === 'rcb' ? rcbId : input.winner_side === 'opponent' ? oppId : null;
+    match.player_of_match_id = pomId;
+    match.result_text = input.result_text ? String(input.result_text).trim() || null : match.result_text;
+
+    this.syncMatchScoresFromLive(matchId);
+    this.rebuildIndexes();
+    this.saveSeed();
+    return { ok: true };
+  }
+
+  // ===== Full Scoreboard Admin Persistence =====
+  saveScoreboardSide(
+    matchId: number,
+    side: 'rcb' | 'opponent',
+    input: {
+      runs: number;
+      wickets: number;
+      overs: string | null;
+      byes: number;
+      leg_byes: number;
+      wides: number;
+      no_balls: number;
+      batting: Array<{
+        player_id: number;
+        dismissal: string;
+        fielder_id: number | null;
+        bowler_id: number | null;
+        runs: number;
+        balls: number;
+        fours: number;
+        sixes: number;
+      }>;
+      bowling: Array<{
+        player_id: number;
+        overs: string;
+        maidens: number;
+        runs: number;
+        wickets: number;
+        wides: number;
+        noballs: number;
+      }>;
+      fow: Array<{
+        wicket_no: string;
+        player_id: number;
+        over: string;
+        score: string;
+      }>;
+      commentary: Array<{
+        over_number: string;
+        score_at: string;
+        ball_number: string;
+        ball_per_run: string;
+        description: string;
+      }>;
+    },
+  ): MatchRow | undefined {
+    const match = this.matchesById.get(matchId);
+    if (!match) return undefined;
+
+    const totalExtras = input.byes + input.leg_byes + input.wides + input.no_balls;
+    const scoreStr = `${input.runs}-${input.wickets}`;
+    const oversStr = input.overs ? input.overs.trim() : null;
+
+    if (side === 'rcb') {
+      match.rcb_score = scoreStr;
+      match.rcb_overs = oversStr;
+      match.rcb_extras = totalExtras;
+    } else {
+      match.opponent_score = scoreStr;
+      match.opponent_overs = oversStr;
+      match.opponent_extras = totalExtras;
+    }
+    match.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    // Replace batting + bowling stats for this side
+    this.matchStats = this.matchStats.filter((s) => !(s.match_id === matchId && s.side === side));
+    let maxStatId = this.matchStats.reduce((m, s) => Math.max(m, s.id), 0);
+
+    input.batting.forEach((b, idx) => {
+      if (!b.player_id) return;
+      const p = this.playersById.get(b.player_id);
+      this.matchStats.push({
+        id: ++maxStatId,
+        match_id: matchId,
+        player_id: b.player_id,
+        fielder_id: b.fielder_id || null,
+        bowler_id: b.bowler_id || null,
+        side,
+        stat_type: 'batting',
+        name: p?.name ?? '',
+        sort_order: idx + 1,
+        runs: b.runs,
+        balls: b.balls,
+        fours: b.fours,
+        sixes: b.sixes,
+        dismissal: b.dismissal || 'not out',
+        overs: null,
+        maidens: null,
+        wickets: null,
+        wides: null,
+        noballs: null,
+      });
+    });
+
+    input.bowling.forEach((bw, idx) => {
+      if (!bw.player_id) return;
+      const p = this.playersById.get(bw.player_id);
+      this.matchStats.push({
+        id: ++maxStatId,
+        match_id: matchId,
+        player_id: bw.player_id,
+        fielder_id: null,
+        bowler_id: null,
+        side,
+        stat_type: 'bowling',
+        name: p?.name ?? '',
+        sort_order: idx + 1,
+        runs: bw.runs,
+        balls: null,
+        fours: null,
+        sixes: null,
+        dismissal: null,
+        overs: bw.overs || '0',
+        maidens: bw.maidens,
+        wickets: bw.wickets,
+        wides: bw.wides,
+        noballs: bw.noballs,
+      });
+    });
+
+    // Replace extras for this side
+    this.matchExtras = this.matchExtras.filter((e) => !(e.match_id === matchId && e.side === side));
+    const maxExId = this.matchExtras.reduce((m, e) => Math.max(m, e.id), 0);
+    this.matchExtras.push({
+      id: maxExId + 1,
+      match_id: matchId,
+      side,
+      byes: input.byes,
+      leg_byes: input.leg_byes,
+      wides: input.wides,
+      no_balls: input.no_balls,
+      total: totalExtras,
+    });
+
+    // Replace FOW for this side
+    this.matchFow = this.matchFow.filter((f) => !(f.match_id === matchId && f.side === side));
+    let maxFowId = this.matchFow.reduce((m, f) => Math.max(m, f.id), 0);
+    input.fow.forEach((f, idx) => {
+      if (!f.player_id && !f.score && !f.over) return;
+      const p = f.player_id ? this.playersById.get(f.player_id) : undefined;
+      this.matchFow.push({
+        id: ++maxFowId,
+        match_id: matchId,
+        side,
+        player_id: f.player_id || null,
+        name: p?.name ?? '',
+        score: f.score || '0',
+        wicket_no: f.wicket_no || String(idx + 1),
+        over: f.over || '0.0',
+        sort_order: idx + 1,
+      });
+    });
+
+    // Replace Commentary for this side
+    this.matchCommentaries = this.matchCommentaries.filter((c) => !(c.match_id === matchId && c.side === side));
+    let maxCommId = this.matchCommentaries.reduce((m, c) => Math.max(m, c.id), 0);
+    input.commentary.forEach((c, idx) => {
+      if (!c.over_number && !c.score_at && !c.ball_per_run && !c.description) return;
+      this.matchCommentaries.push({
+        id: ++maxCommId,
+        match_id: matchId,
+        side,
+        over_number: c.over_number || '',
+        score_at: c.score_at || '',
+        ball_number: c.ball_number || '',
+        ball_per_run: c.ball_per_run || '',
+        description: c.description || '',
+        sort_order: idx + 1,
+      });
+    });
+
+    this.rebuildIndexes();
+    this.saveSeed();
+    return match;
+  }
+
+  saveScoreboardSummary(
+    matchId: number,
+    input: {
+      toss_winner_id?: number | null;
+      toss_elected?: string | null;
+      winner_team_id?: number | null;
+      player_of_match_id?: number | null;
+      status?: string;
+      result_text?: string | null;
+      first_team_side?: 'rcb' | 'opponent';
+    },
+  ): MatchRow | undefined {
+    const match = this.matchesById.get(matchId);
+    if (!match) return undefined;
+
+    const rcbId = this.rcbTeam?.id ?? 1;
+    match.toss_winner_id = input.toss_winner_id ?? null;
+    match.toss_elected = input.toss_elected || null;
+    match.winner_team_id = input.winner_team_id ?? null;
+    if (input.winner_team_id) {
+      match.won = input.winner_team_id === rcbId ? 1 : 0;
+    } else {
+      match.won = null;
+    }
+    match.player_of_match_id = input.player_of_match_id ?? null;
+    if (input.status) match.status = input.status;
+    match.result_text = input.result_text ? input.result_text.trim() || null : null;
+    if (input.first_team_side === 'opponent' || input.first_team_side === 'rcb') {
+      match.first_team_side = input.first_team_side;
+    }
+    match.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    this.rebuildIndexes();
+    this.saveSeed();
+    return match;
   }
 }
 

@@ -52,7 +52,21 @@
             </thead>
             <tbody id="regTableBody">
                 <% if (applications.items.length) { %>
-                    <% applications.items.forEach((app, idx) => { %>
+                    <% applications.items.forEach((app, idx) => {
+                       const modalPayload = {
+                         name: app.name || '—',
+                         phone: app.phone || '—',
+                         email: app.email || '—',
+                         dob: app.dob ? formatDate(app.dob, 'd M Y', 'en') : '—',
+                         preferred_role: app.preferred_role || '—',
+                         blood_group: app.blood_group || '—',
+                         present_address: app.presentAddress || '—',
+                         permanent_address: app.permanentAddress || '—',
+                         message: app.message || '',
+                         photo_url: app.photoUrl || '',
+                         registered_on: app.created_at ? formatDate(app.created_at, 'd M Y, h:i A', 'en') : '—',
+                       };
+                    %>
                         <tr>
                             <td><%= applications.firstItem + idx %></td>
                             <td><div class="apl-pname"><%= app.name %></div></td>
@@ -61,11 +75,16 @@
                             <td><span class="apl-role-badge"><%= app.preferred_role || '—' %></span></td>
                             <td class="apl-muted"><%= app.created_at ? formatDate(app.created_at, 'd M Y', 'en') : '—' %></td>
                             <td>
-                                <form method="POST" action="/admin/applications/<%= app.id %>/delete" class="apl-act-form" onsubmit="return confirm(<%- JSON.stringify(t('site.admin.delete_confirm')) %>)">
-                                    <button type="submit" class="apl-act apl-act-delete" title="<%= t('site.admin.delete') %>">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+                                <div class="apl-acts">
+                                    <button type="button" class="apl-act reg-view-btn" title="<%= t('site.admin.view') %>" data-app="<%= JSON.stringify(modalPayload) %>">
+                                        <i class="fas fa-eye"></i>
                                     </button>
-                                </form>
+                                    <form method="POST" action="/admin/applications/<%= app.id %>/delete" class="apl-act-form" onsubmit="return confirm(<%- JSON.stringify(t('site.admin.delete_confirm')) %>)">
+                                        <button type="submit" class="apl-act apl-act-delete" title="<%= t('site.admin.delete') %>">
+                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <% }) %>
@@ -79,5 +98,99 @@
         <div id="regPaginationNav"><%- include('../partials/pagination', { paginator: applications }) %></div>
     </div>
 </div>
+
+<!-- Registration Detail Modal -->
+<div class="reg-modal" id="regModal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="reg-modal-backdrop" id="regModalBackdrop"></div>
+    <div class="reg-modal-dialog">
+        <div class="reg-modal-head">
+            <h3><i class="fas fa-user-check"></i> <%= t('site.admin.registration_details') %></h3>
+            <button type="button" class="reg-modal-x" id="regModalClose" aria-label="<%= t('site.admin.close') %>">&times;</button>
+        </div>
+        <div class="reg-modal-body" id="regModalBody"></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    if (typeof adminLiveTable === 'function') {
+        adminLiveTable({
+            search: 'regSearch',
+            triggers: ['regLimit'],
+            queryParams: [['search', 'regSearch']],
+            limit: 'regLimit',
+            pairs: [
+                ['#regTableBody', '#regTableBody'],
+                ['#regPaginationNav', '#regPaginationNav']
+            ]
+        });
+    }
+
+    var modal = document.getElementById('regModal');
+    var modalBody = document.getElementById('regModalBody');
+    var lbl = {
+        phone: <%- JSON.stringify(t('site.admin.phone')) %>,
+        email: <%- JSON.stringify(t('site.admin.email')) %>,
+        dob: <%- JSON.stringify(t('site.admin.dob')) %>,
+        role: <%- JSON.stringify(t('site.admin.playing_role')) %>,
+        blood: <%- JSON.stringify(t('site.admin.blood_group')) %>,
+        registered: <%- JSON.stringify(t('site.admin.registered_on')) %>,
+        present: 'Present Address',
+        permanent: 'Permanent Address',
+        message: <%- JSON.stringify(t('site.admin.message')) %>
+    };
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function openRegModal(app) {
+        var photoHtml = app.photo_url
+            ? '<img src="' + esc(app.photo_url) + '" alt="' + esc(app.name) + '">'
+            : '<i class="fas fa-user"></i>';
+        var msgHtml = app.message
+            ? '<div class="reg-detail-message"><span>' + esc(lbl.message) + '</span><p>' + esc(app.message) + '</p></div>'
+            : '';
+        modalBody.innerHTML =
+            '<div class="reg-detail-head">' +
+                '<div class="reg-detail-photo">' + photoHtml + '</div>' +
+                '<div>' +
+                    '<h4>' + esc(app.name) + '</h4>' +
+                    '<p>' + esc(app.preferred_role) + ' &bull; ' + esc(lbl.registered) + ': ' + esc(app.registered_on) + '</p>' +
+                '</div>' +
+            '</div>' +
+            '<div class="reg-detail-grid">' +
+                '<div class="reg-detail-item"><span>' + esc(lbl.phone) + '</span><strong>' + esc(app.phone) + '</strong></div>' +
+                '<div class="reg-detail-item"><span>' + esc(lbl.email) + '</span><strong>' + esc(app.email) + '</strong></div>' +
+                '<div class="reg-detail-item"><span>' + esc(lbl.dob) + '</span><strong>' + esc(app.dob) + '</strong></div>' +
+                '<div class="reg-detail-item"><span>' + esc(lbl.blood) + '</span><strong>' + esc(app.blood_group) + '</strong></div>' +
+                '<div class="reg-detail-item"><span>' + esc(lbl.present) + '</span><strong>' + esc(app.present_address) + '</strong></div>' +
+                '<div class="reg-detail-item"><span>' + esc(lbl.permanent) + '</span><strong>' + esc(app.permanent_address) + '</strong></div>' +
+            '</div>' +
+            msgHtml;
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeRegModal() {
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.reg-view-btn');
+        if (btn) {
+            try {
+                openRegModal(JSON.parse(btn.getAttribute('data-app') || '{}'));
+            } catch (err) {}
+        }
+    });
+    document.getElementById('regModalClose').addEventListener('click', closeRegModal);
+    document.getElementById('regModalBackdrop').addEventListener('click', closeRegModal);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('open')) closeRegModal();
+    });
+})();
+</script>
 
 <%- include('../partials/layout-end') %>
