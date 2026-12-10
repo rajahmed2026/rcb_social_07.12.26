@@ -153,10 +153,11 @@
             <div class="topbar-name"><%= rcbBrand %></div>
 
             <div class="topbar-right">
-                <div class="lang-switch">
-                    <a href="<%= fullUrlWithQuery({ lang: 'en' }) %>" class="<%= locale === 'en' ? 'active' : '' %>">ENG</a>
-                    <a href="<%= fullUrlWithQuery({ lang: 'bn' }) %>" class="<%= locale === 'bn' ? 'active' : '' %>">BAN</a>
-                </div>
+                <form method="POST" action="/language" class="lang-switch">
+                    <input type="hidden" name="redirect" value="<%= fullUrlWithQuery({ lang: null }) %>">
+                    <button type="submit" name="lang" value="en" class="<%= locale === 'en' ? 'active' : '' %>">ENG</button>
+                    <button type="submit" name="lang" value="bn" class="<%= locale === 'bn' ? 'active' : '' %>">BAN</button>
+                </form>
                 <div class="socials">
                     <% if (_sc.facebook) { %>
                     <a href="<%= _sc.facebook %>" target="_blank" rel="noopener" class="social-fb" aria-label="Facebook">
@@ -210,10 +211,11 @@
                 <div class="live-results" id="liveResults" data-label-players="<%= t('site.live_search.players') %>" data-label-teams="<%= t('site.live_search.teams') %>" data-label-matches="<%= t('site.live_search.matches') %>" data-label-news="<%= t('site.live_search.news') %>" data-label-gallery="<%= t('site.live_search.gallery') %>" data-label-sponsors="<%= t('site.live_search.sponsors') %>" data-label-pages="<%= t('site.live_search.pages') %>" data-label-empty="<%= t('site.live_search.no_results') %>"></div>
             </div>
 
-            <div class="lang-switch header-lang">
-                <a href="<%= fullUrlWithQuery({ lang: 'en' }) %>" class="<%= locale === 'en' ? 'active' : '' %>">ENG</a>
-                <a href="<%= fullUrlWithQuery({ lang: 'bn' }) %>" class="<%= locale === 'bn' ? 'active' : '' %>">BAN</a>
-            </div>
+            <form method="POST" action="/language" class="lang-switch header-lang">
+                <input type="hidden" name="redirect" value="<%= fullUrlWithQuery({ lang: null }) %>">
+                <button type="submit" name="lang" value="en" class="<%= locale === 'en' ? 'active' : '' %>">ENG</button>
+                <button type="submit" name="lang" value="bn" class="<%= locale === 'bn' ? 'active' : '' %>">BAN</button>
+            </form>
 
             <button class="search-toggle" id="searchToggle" aria-label="<%= t('site.search_label') %>">
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/></svg>

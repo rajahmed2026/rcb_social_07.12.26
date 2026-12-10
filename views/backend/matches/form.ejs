@@ -164,7 +164,7 @@
         <a href="/admin/matches" class="apf-cancel">
             <i class="fas fa-arrow-left"></i> <%= t('site.admin.cancel') %>
         </a>
-        <button type="reset" class="apf-reset" onclick="return resetMatchForm()">
+        <button type="button" id="resetMatchFormBtn" class="apf-reset">
             <i class="fas fa-undo-alt"></i> <%= t('site.admin.reset') %>
         </button>
         <button type="submit" class="apf-submit">
@@ -429,17 +429,26 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
-function resetMatchForm() {
-    if (!confirm('Are you sure you want to reset all fields?')) return false;
-    setTimeout(function () {
-        var time = document.getElementById('match_time');
-        if (time && !matchIsEdit) time.value = '07:00';
-        var upcoming = document.querySelector('input[name="status"][value="upcoming"]');
-        if (upcoming && !matchIsEdit) upcoming.checked = true;
-        var tid = document.getElementById('tournament_id').value;
-        apfPopulateTeams(tid, matchIsEdit ? initialTeam1Id : '', matchIsEdit ? initialTeam2Id : '');
-    }, 0);
-    return true;
+var resetMatchBtn = document.getElementById('resetMatchFormBtn');
+if (resetMatchBtn) {
+    resetMatchBtn.addEventListener('click', function () {
+        var ask = typeof window.rcbConfirm === 'function'
+            ? window.rcbConfirm('Are you sure you want to reset all fields?')
+            : Promise.resolve(true);
+        ask.then(function (accepted) {
+            if (!accepted) return;
+            var form = document.getElementById('matchForm');
+            if (form) form.reset();
+            setTimeout(function () {
+                var time = document.getElementById('match_time');
+                if (time && !matchIsEdit) time.value = '07:00';
+                var upcoming = document.querySelector('input[name="status"][value="upcoming"]');
+                if (upcoming && !matchIsEdit) upcoming.checked = true;
+                var tid = document.getElementById('tournament_id').value;
+                apfPopulateTeams(tid, matchIsEdit ? initialTeam1Id : '', matchIsEdit ? initialTeam2Id : '');
+            }, 0);
+        });
+    });
 }
 </script>
 

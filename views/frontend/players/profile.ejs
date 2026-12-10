@@ -207,7 +207,7 @@
 
                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px;">
                         <% const shareProfileUrl = baseUrl + '/player/profile/' + encodeURIComponent(playerSlug); %>
-                        <button type="button" onclick="navigator.clipboard?.writeText(<%- JSON.stringify(shareProfileUrl) %>);this.textContent='Copied Link!';"
+                        <button type="button" data-share-url="<%= shareProfileUrl %>" onclick="navigator.clipboard?.writeText(this.dataset.shareUrl);this.textContent='Copied Link!';"
                                 style="padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:600;cursor:pointer;">
                             Copy Share Link
                         </button>

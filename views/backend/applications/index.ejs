@@ -54,6 +54,8 @@
                 <% if (applications.items.length) { %>
                     <% applications.items.forEach((app, idx) => {
                        const modalPayload = {
+                         id: app.id,
+                         added_player_id: app.addedPlayerId || null,
                          name: app.name || '—',
                          phone: app.phone || '—',
                          email: app.email || '—',
@@ -79,7 +81,18 @@
                                     <button type="button" class="apl-act reg-view-btn" title="<%= t('site.admin.view') %>" data-app="<%= JSON.stringify(modalPayload) %>">
                                         <i class="fas fa-eye"></i>
                                     </button>
-                                    <form method="POST" action="/admin/applications/<%= app.id %>/delete" class="apl-act-form" onsubmit="return confirm(<%- JSON.stringify(t('site.admin.delete_confirm')) %>)">
+                                    <% if (app.addedPlayerId) { %>
+                                        <a href="/admin/players/<%= app.addedPlayerId %>/edit" class="apl-act apl-act-added" title="<%= t('site.admin.added_to_players') %>">
+                                            <i class="fas fa-user-check"></i>
+                                        </a>
+                                    <% } else { %>
+                                        <form method="POST" action="/admin/applications/<%= app.id %>/add-to-players" class="apl-act-form">
+                                            <button type="submit" class="apl-act apl-act-addplayer" title="<%= t('site.admin.add_to_players') %>">
+                                                <i class="fas fa-user-plus"></i>
+                                            </button>
+                                        </form>
+                                    <% } %>
+                                    <form method="POST" action="/admin/applications/<%= app.id %>/delete" class="apl-act-form" data-confirm="<%= t('site.admin.delete_confirm') %>">
                                         <button type="submit" class="apl-act apl-act-delete" title="<%= t('site.admin.delete') %>">
                                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
                                         </button>
@@ -137,7 +150,9 @@
         registered: <%- JSON.stringify(t('site.admin.registered_on')) %>,
         present: 'Present Address',
         permanent: 'Permanent Address',
-        message: <%- JSON.stringify(t('site.admin.message')) %>
+        message: <%- JSON.stringify(t('site.admin.message')) %>,
+        addToPlayers: <%- JSON.stringify(t('site.admin.add_to_players')) %>,
+        addedToPlayers: <%- JSON.stringify(t('site.admin.added_to_players')) %>
     };
 
     function esc(v) {
@@ -151,6 +166,9 @@
         var msgHtml = app.message
             ? '<div class="reg-detail-message"><span>' + esc(lbl.message) + '</span><p>' + esc(app.message) + '</p></div>'
             : '';
+        var actionHtml = app.added_player_id
+            ? '<div class="reg-detail-actions"><a href="/admin/players/' + esc(app.added_player_id) + '/edit" class="apl-addbtn reg-added-btn"><i class="fas fa-user-check"></i> ' + esc(lbl.addedToPlayers) + '</a></div>'
+            : (app.id ? '<form method="POST" action="/admin/applications/' + esc(app.id) + '/add-to-players" class="reg-detail-actions"><button type="submit" class="apl-addbtn"><i class="fas fa-user-plus"></i> ' + esc(lbl.addToPlayers) + '</button></form>' : '');
         modalBody.innerHTML =
             '<div class="reg-detail-head">' +
                 '<div class="reg-detail-photo">' + photoHtml + '</div>' +
@@ -167,7 +185,8 @@
                 '<div class="reg-detail-item"><span>' + esc(lbl.present) + '</span><strong>' + esc(app.present_address) + '</strong></div>' +
                 '<div class="reg-detail-item"><span>' + esc(lbl.permanent) + '</span><strong>' + esc(app.permanent_address) + '</strong></div>' +
             '</div>' +
-            msgHtml;
+            msgHtml +
+            actionHtml;
         modal.classList.add('open');
         modal.setAttribute('aria-hidden', 'false');
     }

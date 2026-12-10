@@ -817,6 +817,12 @@ export class MemoryStore {
     if (idx === -1) return false;
     this.matches.splice(idx, 1);
     this.matchSquads = this.matchSquads.filter((s) => s.match_id !== id);
+    this.matchStats = this.matchStats.filter((s) => s.match_id !== id);
+    this.matchExtras = this.matchExtras.filter((e) => e.match_id !== id);
+    this.matchFow = this.matchFow.filter((f) => f.match_id !== id);
+    this.matchCommentaries = this.matchCommentaries.filter((c) => c.match_id !== id);
+    this.liveSessions = this.liveSessions.filter((s) => s.match_id !== id);
+    this.liveDeliveries = this.liveDeliveries.filter((d) => d.match_id !== id);
     this.rebuildIndexes();
     this.saveSeed();
     return true;
@@ -930,6 +936,7 @@ export class MemoryStore {
     location?: string | null;
     status?: boolean;
     player_ids?: number[];
+    sync_players?: boolean;
   }): TeamRow {
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
     let team: TeamRow;
@@ -968,7 +975,11 @@ export class MemoryStore {
     if (Array.isArray(input.player_ids)) {
       const pidSet = new Set(input.player_ids.map(Number));
       for (const p of this.players) {
-        if (pidSet.has(p.id)) p.team_id = team.id;
+        if (pidSet.has(p.id)) {
+          p.team_id = team.id;
+        } else if (input.sync_players && p.team_id === team.id) {
+          p.team_id = null;
+        }
       }
     }
     this.rebuildIndexes();
@@ -998,7 +1009,7 @@ export class MemoryStore {
       const maxId = this.players.reduce((m, p) => Math.max(m, p.id), 0);
       player = {
         id: maxId + 1,
-        team_id: input.team_id ?? (this.rcbTeam?.id ?? 1),
+        team_id: input.team_id !== undefined ? input.team_id : null,
         name: input.name.trim(),
         short_name: input.short_name ?? null,
         role: input.role ?? 'Batsman',
@@ -1347,7 +1358,25 @@ export class MemoryStore {
     appendEntries(oppEntries);
 
     const match = this.matchesById.get(matchId);
-    if (match) match.updated_at = now;
+    if (match) {
+      match.updated_at = now;
+      if (match.status === 'upcoming') {
+        this.liveSessions = this.liveSessions.filter((s) => s.match_id !== matchId);
+        this.liveDeliveries = this.liveDeliveries.filter((d) => d.match_id !== matchId);
+        match.rcb_score = null;
+        match.rcb_overs = null;
+        match.rcb_extras = null;
+        match.opponent_score = null;
+        match.opponent_overs = null;
+        match.opponent_extras = null;
+        match.result_text = null;
+        match.won = null;
+        match.toss_winner_id = null;
+        match.toss_elected = null;
+        match.winner_team_id = null;
+        match.player_of_match_id = null;
+      }
+    }
 
     this.rebuildIndexes();
     this.saveSeed();
@@ -1412,11 +1441,49 @@ export class MemoryStore {
     const created: PlayerApplicationRow = {
       ...app,
       id: maxId + 1,
+      added_player_id: null,
       created_at: new Date().toISOString(),
     };
     this.playerApplications.push(created);
     this.saveSeed();
     return created;
+  }
+
+  addPlayerFromApplication(applicationId: number): {
+    ok: boolean;
+    player?: PlayerRow;
+    alreadyAdded?: boolean;
+    message?: string;
+  } {
+    const app = this.playerApplications.find((a) => a.id === applicationId);
+    if (!app) {
+      return { ok: false, message: 'Registration not found.' };
+    }
+    if (app.added_player_id && this.playersById.has(app.added_player_id)) {
+      return { ok: true, alreadyAdded: true, player: this.playersById.get(app.added_player_id)! };
+    }
+
+    const player = this.savePlayer(null, {
+      team_id: null,
+      name: app.name,
+      role: app.preferred_role || 'Batsman',
+      date_of_birth: app.dob || null,
+      district_id: app.present_district_id ?? app.permanent_district_id ?? null,
+      thana_id: app.present_thana_id ?? app.permanent_thana_id ?? null,
+      village: app.present_village || app.permanent_village || null,
+      post_office: app.present_post_office || app.permanent_post_office || null,
+      religion: app.religion || null,
+      blood_group: app.blood_group || null,
+      nationality: app.nationality || 'Bangladesh',
+      photo: app.photo || null,
+      bio: app.message || null,
+      status: 1,
+      frontend_show: 1,
+    });
+
+    app.added_player_id = player.id;
+    this.saveSeed();
+    return { ok: true, player };
   }
 
   getUserRole(user: UserRow): RoleRow | undefined {
@@ -1588,6 +1655,21 @@ export class MemoryStore {
     const firstSide = input.first_innings_side === 'opponent' ? 'opponent' : 'rcb';
 
     let session = this.liveSessions.find((s) => s.match_id === matchId);
+    const startingFresh = !session || match.status === 'upcoming';
+    if (startingFresh) {
+      this.liveDeliveries = this.liveDeliveries.filter((d) => d.match_id !== matchId);
+      match.rcb_score = null;
+      match.rcb_overs = null;
+      match.rcb_extras = null;
+      match.opponent_score = null;
+      match.opponent_overs = null;
+      match.opponent_extras = null;
+      match.result_text = null;
+      match.won = null;
+      match.winner_team_id = null;
+      match.player_of_match_id = null;
+    }
+
     if (!session) {
       const maxId = this.liveSessions.reduce((m, s) => Math.max(m, s.id), 0);
       session = {
@@ -1619,9 +1701,17 @@ export class MemoryStore {
       session.batting_side = firstSide;
       session.first_innings_side = firstSide;
       session.target = null;
+      if (startingFresh) {
+        session.striker_id = null;
+        session.non_striker_id = null;
+        session.bowler_id = null;
+        session.note = null;
+        session.started_at = now;
+      } else {
+        session.started_at = session.started_at || now;
+      }
       session.toss_winner_id = input.toss_winner_id ?? null;
       session.toss_decision = input.toss_decision || null;
-      session.started_at = session.started_at || now;
       session.completed_at = null;
       session.version = (session.version ?? 0) + 1;
     }
@@ -1635,6 +1725,36 @@ export class MemoryStore {
     this.rebuildIndexes();
     this.saveSeed();
     return session;
+  }
+
+  revertMatchToUpcoming(matchId: number): boolean {
+    const match = this.matchesById.get(matchId);
+    if (!match) return false;
+    this.liveSessions = this.liveSessions.filter((s) => s.match_id !== matchId);
+    this.liveDeliveries = this.liveDeliveries.filter((d) => d.match_id !== matchId);
+    this.matchStats = this.matchStats.filter((s) => s.match_id !== matchId);
+    this.matchExtras = this.matchExtras.filter((e) => e.match_id !== matchId);
+    this.matchFow = this.matchFow.filter((f) => f.match_id !== matchId);
+    this.matchCommentaries = this.matchCommentaries.filter((c) => c.match_id !== matchId);
+
+    match.status = 'upcoming';
+    match.rcb_score = null;
+    match.rcb_overs = null;
+    match.rcb_extras = null;
+    match.opponent_score = null;
+    match.opponent_overs = null;
+    match.opponent_extras = null;
+    match.result_text = null;
+    match.won = null;
+    match.toss_winner_id = null;
+    match.toss_elected = null;
+    match.winner_team_id = null;
+    match.player_of_match_id = null;
+    match.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    this.rebuildIndexes();
+    this.saveSeed();
+    return true;
   }
 
   updateLivePlayers(

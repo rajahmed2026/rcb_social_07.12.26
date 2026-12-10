@@ -51,7 +51,10 @@
     </div>
 
     <div class="apf-group" style="margin-top: 1rem;">
-        <label><%= t('site.admin.players') %> <span class="apf-required">*</span></label>
+        <label class="sqd-create-label">
+            <span><%= t('site.admin.players') %> <span class="apf-required">*</span></span>
+            <span class="sqd-live-badge" id="sqdLiveCount">0/11</span>
+        </label>
         <div class="apf-ms" id="sqdPlayerMs">
             <div class="apf-ms-control" id="sqdMsControl">
                 <div class="apf-ms-selected" id="sqdMsSelected"></div>
@@ -68,7 +71,10 @@
     </div>
 
     <div class="apf-group sqd-extra-group" id="sqdExtraRow" style="margin-top: 1rem; display:none;">
-        <label>12th, 13th, 14th Man <span class="apf-optional">(maximum 3)</span></label>
+        <label class="sqd-create-label">
+            <span>12th, 13th, 14th Man <span class="apf-optional">(maximum 3)</span></span>
+            <span class="sqd-live-badge" id="sqdExtraLiveCount">0/3</span>
+        </label>
         <div class="apf-ms" id="sqdExtraMs">
             <div class="apf-ms-control" id="sqdExtraControl">
                 <div class="apf-ms-selected" id="sqdExtraSelected"></div>
@@ -173,6 +179,13 @@
         var extraFull = extraPlayers.length >= 3;
         extraMs.classList.toggle('is-full', extraFull);
         extraControl.setAttribute('aria-disabled', extraFull ? 'true' : 'false');
+        var extraBadge = document.getElementById('sqdExtraLiveCount');
+        if (extraBadge) {
+            var exCount = extraPlayers.length;
+            extraBadge.textContent = exCount + '/3';
+            extraBadge.classList.toggle('is-partial', exCount > 0 && exCount < 3);
+            extraBadge.classList.toggle('is-full', exCount >= 3);
+        }
         applyExtraVis();
     }
 
@@ -195,6 +208,13 @@
         var complete = selectedPlayers.length >= 11;
         playerMs.classList.toggle('is-full', complete);
         msControl.setAttribute('aria-disabled', complete ? 'true' : 'false');
+        var liveBadge = document.getElementById('sqdLiveCount');
+        if (liveBadge) {
+            var count = selectedPlayers.length;
+            liveBadge.textContent = count + '/11';
+            liveBadge.classList.toggle('is-partial', count > 0 && count < 11);
+            liveBadge.classList.toggle('is-full', count >= 11);
+        }
         extraRow.style.display = complete ? '' : 'none';
         if (!complete) {
             extraDropdown.classList.remove('open');

@@ -303,6 +303,7 @@ export interface PlayerApplicationRow {
   height: string | null;
   facebook_id: string | null;
   photo: string | null;
+  added_player_id?: number | null;
   created_at?: string | null;
 }
 

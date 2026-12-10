@@ -9,6 +9,20 @@
         </div>
     </div>
     <div id="adminStatusToast" class="admin-status-toast" role="status" aria-live="polite"></div>
+    <div id="adminConfirmModal" class="adm-confirm-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="adminConfirmTitle">
+        <div class="adm-confirm-backdrop" id="adminConfirmBackdrop"></div>
+        <div class="adm-confirm-dialog">
+            <div class="adm-confirm-head">
+                <span class="adm-confirm-ico"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></span>
+                <h3 id="adminConfirmTitle"><%= t('site.admin.confirm_action') %></h3>
+            </div>
+            <p class="adm-confirm-msg" id="adminConfirmMsg"></p>
+            <div class="adm-confirm-actions">
+                <button type="button" class="adm-confirm-btn is-cancel" id="adminConfirmCancel"><%= t('site.admin.cancel') %></button>
+                <button type="button" class="adm-confirm-btn is-ok" id="adminConfirmOk"><%= t('site.admin.confirm_yes') %></button>
+            </div>
+        </div>
+    </div>
     <form method="POST" action="/admin/logout" id="logoutFormTop" style="display:none;"></form>
     <script>
         function toggleDropdown(id) {
@@ -44,6 +58,63 @@
             document.body.style.overflow = '';
         }
         (function () {
+            var confirmModal = document.getElementById('adminConfirmModal');
+            var confirmMsg = document.getElementById('adminConfirmMsg');
+            var confirmOk = document.getElementById('adminConfirmOk');
+            var confirmCancel = document.getElementById('adminConfirmCancel');
+            var confirmBackdrop = document.getElementById('adminConfirmBackdrop');
+            var confirmResolver = null;
+
+            function finishConfirm(accepted) {
+                if (confirmModal) {
+                    confirmModal.classList.remove('open');
+                    confirmModal.setAttribute('aria-hidden', 'true');
+                }
+                var fn = confirmResolver;
+                confirmResolver = null;
+                if (typeof fn === 'function') fn(Boolean(accepted));
+            }
+
+            window.rcbConfirm = function (message) {
+                if (!confirmModal || !confirmMsg) return Promise.resolve(true);
+                if (confirmResolver) confirmResolver(false);
+                confirmMsg.textContent = message || <%- JSON.stringify(t('site.admin.confirm_action')) %>;
+                confirmModal.classList.add('open');
+                confirmModal.setAttribute('aria-hidden', 'false');
+                if (confirmOk) confirmOk.focus();
+                return new Promise(function (resolve) {
+                    confirmResolver = resolve;
+                });
+            };
+
+            if (confirmOk) confirmOk.addEventListener('click', function () { finishConfirm(true); });
+            if (confirmCancel) confirmCancel.addEventListener('click', function () { finishConfirm(false); });
+            if (confirmBackdrop) confirmBackdrop.addEventListener('click', function () { finishConfirm(false); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && confirmModal && confirmModal.classList.contains('open')) {
+                    e.preventDefault();
+                    finishConfirm(false);
+                }
+            });
+
+            document.addEventListener('submit', function (e) {
+                var form = e.target.closest('form[data-confirm]');
+                if (!form) return;
+                if (form.dataset.confirmed === '1') {
+                    delete form.dataset.confirmed;
+                    return;
+                }
+                var msg = form.getAttribute('data-confirm');
+                if (!msg) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                window.rcbConfirm(msg).then(function (accepted) {
+                    if (!accepted) return;
+                    form.dataset.confirmed = '1';
+                    form.submit();
+                });
+            }, true);
+
             var shell = document.getElementById('adminShell');
             var sidebar = document.getElementById('adminSidebar');
             var burger = document.getElementById('adminBurger');

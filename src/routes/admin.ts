@@ -863,7 +863,7 @@ router.post('/players', (req, res) => {
   const created = store.savePlayer(null, {
     name,
     name_bn: req.body?.name_bn ? String(req.body.name_bn) : null,
-    team_id: req.body?.team_id ? Number(req.body.team_id) : (store.rcbTeam?.id ?? 1),
+    team_id: req.body?.team_id ? Number(req.body.team_id) : null,
     role: req.body?.role ? String(req.body.role) : 'Batsman',
     jersey_number: req.body?.jersey_number ? Number(req.body.jersey_number) : null,
     date_of_birth: req.body?.date_of_birth ? String(req.body.date_of_birth) : null,
@@ -900,7 +900,7 @@ router.post('/players/:id', (req, res) => {
   store.savePlayer(id, {
     name,
     name_bn: req.body?.name_bn ? String(req.body.name_bn) : null,
-    team_id: req.body?.team_id ? Number(req.body.team_id) : (store.rcbTeam?.id ?? 1),
+    team_id: req.body?.team_id ? Number(req.body.team_id) : null,
     role: req.body?.role ? String(req.body.role) : 'Batsman',
     jersey_number: req.body?.jersey_number ? Number(req.body.jersey_number) : null,
     date_of_birth: req.body?.date_of_birth ? String(req.body.date_of_birth) : null,
@@ -939,8 +939,28 @@ router.get('/teams', (req, res) => {
   res.render('backend/teams/index', { teams, filterLimit, filterSearch });
 });
 
+function getTeamFormPlayers(teamId: number | null) {
+  const orderedPlayers = [...store.players]
+    .sort((a, b) => a.id - b.id)
+    .map((p) => {
+      const tm = p.team_id ? store.teamsById.get(p.team_id) : undefined;
+      return {
+        id: p.id,
+        name: p.name,
+        role: p.role || '',
+        team_id: p.team_id,
+        team_name: tm ? (tm.short_name || tm.name) : null,
+      };
+    });
+  const presetPlayers = teamId
+    ? orderedPlayers.filter((p) => p.team_id === teamId)
+    : [];
+  return { players: orderedPlayers, presetPlayers };
+}
+
 router.get('/teams/create', (_req, res) => {
-  res.render('backend/teams/form', { team: null });
+  const { players, presetPlayers } = getTeamFormPlayers(null);
+  res.render('backend/teams/form', { team: null, players, presetPlayers });
 });
 
 router.post('/teams', (req, res) => {
@@ -949,6 +969,7 @@ router.post('/teams', (req, res) => {
     res.redirect(303, '/admin/teams/create');
     return;
   }
+  const playerIds = parseIdArray(req.body?.player_ids ?? req.body?.['player_ids[]']);
   store.saveTeam(null, {
     name,
     name_bn: req.body?.name_bn ? String(req.body.name_bn) : null,
@@ -956,6 +977,8 @@ router.post('/teams', (req, res) => {
     short_name_bn: req.body?.short_name_bn ? String(req.body.short_name_bn) : null,
     location: req.body?.location ? String(req.body.location) : null,
     status: req.body?.status === '1' || req.body?.status === 'on',
+    player_ids: playerIds,
+    sync_players: false,
   });
   setAdminFlash(res, { success: 'Team saved.' });
   res.redirect(303, '/admin/teams');
@@ -967,7 +990,8 @@ router.get('/teams/:id/edit', (req, res) => {
     res.redirect('/admin/teams');
     return;
   }
-  res.render('backend/teams/form', { team });
+  const { players, presetPlayers } = getTeamFormPlayers(team.id);
+  res.render('backend/teams/form', { team, players, presetPlayers });
 });
 
 router.post('/teams/:id', (req, res) => {
@@ -977,6 +1001,7 @@ router.post('/teams/:id', (req, res) => {
     res.redirect(303, '/admin/teams');
     return;
   }
+  const playerIds = parseIdArray(req.body?.player_ids ?? req.body?.['player_ids[]']);
   store.saveTeam(id, {
     name,
     name_bn: req.body?.name_bn ? String(req.body.name_bn) : null,
@@ -984,6 +1009,8 @@ router.post('/teams/:id', (req, res) => {
     short_name_bn: req.body?.short_name_bn ? String(req.body.short_name_bn) : null,
     location: req.body?.location ? String(req.body.location) : null,
     status: req.body?.status === '1' || req.body?.status === 'on',
+    player_ids: playerIds,
+    sync_players: req.body?.sync_players === '1',
   });
   setAdminFlash(res, { success: 'Team updated.' });
   res.redirect(303, '/admin/teams');
@@ -1388,6 +1415,46 @@ router.post('/live-scoring/:id/finish', (req, res) => {
     return;
   }
   res.json({ ok: true, ...buildLiveConsolePayload(id) });
+});
+
+router.post('/live-scoring/:id/revert-upcoming', (req, res) => {
+  const id = Number(req.params.id);
+  const ok = store.revertMatchToUpcoming(id);
+  if (!ok) {
+    if (req.headers.accept?.includes('application/json') || req.xhr) {
+      res.status(404).json({ ok: false, message: 'Match not found.' });
+      return;
+    }
+    setAdminFlash(res, { error: 'Match not found.' });
+    res.redirect(303, '/admin/live-scoring');
+    return;
+  }
+  if (req.headers.accept?.includes('application/json') || req.xhr) {
+    res.json({ ok: true, redirect: '/admin/live-scoring' });
+    return;
+  }
+  setAdminFlash(res, { success: 'Match moved back to upcoming.' });
+  res.redirect(303, '/admin/live-scoring');
+});
+
+router.post('/live-scoring/:id/delete', (req, res) => {
+  const id = Number(req.params.id);
+  const ok = store.deleteMatch(id);
+  if (!ok) {
+    if (req.headers.accept?.includes('application/json') || req.xhr) {
+      res.status(404).json({ ok: false, message: 'Match not found.' });
+      return;
+    }
+    setAdminFlash(res, { error: 'Match not found.' });
+    res.redirect(303, '/admin/live-scoring');
+    return;
+  }
+  if (req.headers.accept?.includes('application/json') || req.xhr) {
+    res.json({ ok: true, redirect: '/admin/live-scoring' });
+    return;
+  }
+  setAdminFlash(res, { success: 'Match deleted.' });
+  res.redirect(303, '/admin/live-scoring');
 });
 
 // ========================
@@ -1855,6 +1922,7 @@ router.get('/applications', (req, res) => {
         photoUrl: app.photo ? normalizeAssetPath(app.photo) : null,
         presentAddress: presentAddress || '—',
         permanentAddress: permanentAddress || '—',
+        addedPlayerId: app.added_player_id && store.playersById.has(app.added_player_id) ? app.added_player_id : null,
       };
     });
   const applications = paginate(list, req.query.page, filterLimit, '/admin/applications', req.query as Record<string, unknown>);
@@ -1871,6 +1939,18 @@ router.get('/applications/export', (_req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=UTF-8');
   res.setHeader('Content-Disposition', 'attachment; filename="applications.csv"');
   res.send(lines.join('\n'));
+});
+
+router.post('/applications/:id/add-to-players', (req, res) => {
+  const result = store.addPlayerFromApplication(Number(req.params.id));
+  if (!result.ok) {
+    setAdminFlash(res, { error: result.message || 'Registration not found.' });
+  } else if (result.alreadyAdded && result.player) {
+    setAdminFlash(res, { success: `"${result.player.name}" is already in the Players list.` });
+  } else if (result.player) {
+    setAdminFlash(res, { success: `Player "${result.player.name}" added to Players list.` });
+  }
+  res.redirect(303, '/admin/applications');
 });
 
 router.post('/applications/:id/delete', (req, res) => {

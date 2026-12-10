@@ -413,16 +413,16 @@
                                 <thead>
                                     <tr>
                                         <th><%= t('site.squad.player') %></th>
-                                        <th><%= t('site.matches') %></th>
-                                        <th><%= t('site.squad.innings') %></th>
-                                        <th><%= t('site.runs') %></th>
-                                        <th><%= t('site.squad.average') %></th>
-                                        <th><%= t('site.squad.highest_score') %></th>
+                                        <th><span class="squad-th-full"><%= t('site.matches') %></span><span class="squad-th-short"><%= locale === 'bn' ? t('site.squad.m') : 'M' %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.innings') %></span><span class="squad-th-short"><%= t('site.squad.inn') %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.runs') %></span><span class="squad-th-short"><%= t('site.scorecard.r') %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.average') %></span><span class="squad-th-short"><%= t('site.squad.avg') %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.highest_score') %></span><span class="squad-th-short"><%= t('site.squad.hs') %></span></th>
                                         <th><%= t('site.squad.sr') %></th>
                                         <th><%= t('site.squad.fifties') %></th>
                                         <th><%= t('site.squad.hundreds') %></th>
-                                        <th><%= t('site.scorecard.wickets') %></th>
-                                        <th><%= t('site.squad.economy') %></th>
+                                        <th><span class="squad-th-full"><%= t('site.scorecard.wickets') %></span><span class="squad-th-short"><%= locale === 'bn' ? t('site.squad.wkts') : 'W' %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.economy') %></span><span class="squad-th-short"><%= locale === 'bn' ? t('site.squad.econ') : 'Eco' %></span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -441,7 +441,7 @@
                                                         <span class="player-name-link"><%= p.name %></span>
                                                     <% } %>
                                                     <% if ((p.squad_type || 'playing') === 'extra') { %>
-                                                        <span class="squad-extra-tag"><%= p.position === 12 ? '12th' : (p.position === 13 ? '13th' : '14th') %> Man</span>
+                                                        <span class="squad-extra-tag"><%= p.position === 12 ? 12 : (p.position === 13 ? 13 : 14) %><sup>th</sup></span>
                                                     <% } %>
                                                 </div>
                                             </td>
@@ -470,16 +470,16 @@
                                 <thead>
                                     <tr>
                                         <th><%= t('site.squad.player') %></th>
-                                        <th><%= t('site.matches') %></th>
-                                        <th><%= t('site.squad.innings') %></th>
-                                        <th><%= t('site.runs') %></th>
-                                        <th><%= t('site.squad.average') %></th>
-                                        <th><%= t('site.squad.highest_score') %></th>
+                                        <th><span class="squad-th-full"><%= t('site.matches') %></span><span class="squad-th-short"><%= locale === 'bn' ? t('site.squad.m') : 'M' %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.innings') %></span><span class="squad-th-short"><%= t('site.squad.inn') %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.runs') %></span><span class="squad-th-short"><%= t('site.scorecard.r') %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.average') %></span><span class="squad-th-short"><%= t('site.squad.avg') %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.highest_score') %></span><span class="squad-th-short"><%= t('site.squad.hs') %></span></th>
                                         <th><%= t('site.squad.sr') %></th>
                                         <th><%= t('site.squad.fifties') %></th>
                                         <th><%= t('site.squad.hundreds') %></th>
-                                        <th><%= t('site.scorecard.wickets') %></th>
-                                        <th><%= t('site.squad.economy') %></th>
+                                        <th><span class="squad-th-full"><%= t('site.scorecard.wickets') %></span><span class="squad-th-short"><%= locale === 'bn' ? t('site.squad.wkts') : 'W' %></span></th>
+                                        <th><span class="squad-th-full"><%= t('site.squad.economy') %></span><span class="squad-th-short"><%= locale === 'bn' ? t('site.squad.econ') : 'Eco' %></span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -498,7 +498,7 @@
                                                         <span class="player-name-link"><%= p.name %></span>
                                                     <% } %>
                                                     <% if ((p.squad_type || 'playing') === 'extra') { %>
-                                                        <span class="squad-extra-tag"><%= p.position === 12 ? '12th' : (p.position === 13 ? '13th' : '14th') %> Man</span>
+                                                        <span class="squad-extra-tag"><%= p.position === 12 ? 12 : (p.position === 13 ? 13 : 14) %><sup>th</sup></span>
                                                     <% } %>
                                                 </div>
                                             </td>
@@ -630,7 +630,7 @@
                                             <div class="sb-info-reserves">
                                                 <% for (const player of teamSquad.extra) { %>
                                                     <div class="sb-info-reserve">
-                                                        <span><%= player.position %>th Man</span>
+                                                        <span><%= player.position %><sup>th</sup></span>
                                                         <strong><%= player.name %></strong>
                                                         <% if (player.role) { %><small><%= player.role %></small><% } %>
                                                     </div>

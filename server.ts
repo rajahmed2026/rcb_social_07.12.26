@@ -100,14 +100,33 @@ app.get(/^\/og-image\/(.+)$/, async (req: Request, res: Response) => {
   }
 });
 
+// Explicit click-only language switch endpoint
+app.post('/language', (req: Request, res: Response) => {
+  const rawLang = typeof req.body?.lang === 'string' ? req.body.lang : '';
+  const nextLang: Locale = rawLang === 'bn' ? 'bn' : 'en';
+  res.cookie('rcb_lang', nextLang, {
+    maxAge: 365 * 24 * 60 * 60 * 1000,
+    sameSite: 'lax',
+    path: '/',
+  });
+  const rawRedirect = typeof req.body?.redirect === 'string' ? req.body.redirect.trim() : '/';
+  let target = '/';
+  if (rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/admin')) {
+    try {
+      const u = new URL(rawRedirect, 'http://localhost');
+      u.searchParams.delete('lang');
+      target = `${u.pathname}${u.search}${u.hash}` || '/';
+    } catch {
+      target = '/';
+    }
+  }
+  res.redirect(303, target);
+});
+
 // Locale & shared EJS view helpers
 app.use((req: Request, res: Response, next: NextFunction) => {
-  const qLang = typeof req.query.lang === 'string' ? req.query.lang : undefined;
-  let locale: Locale = req.cookies?.rcb_lang === 'bn' ? 'bn' : 'en';
-  if (qLang === 'en' || qLang === 'bn') {
-    locale = qLang;
-    res.cookie('rcb_lang', locale, { maxAge: 365 * 24 * 60 * 60 * 1000, sameSite: 'lax' });
-  }
+  const isAdminPath = req.path === '/admin' || req.path.startsWith('/admin/');
+  const locale: Locale = isAdminPath ? 'en' : (req.cookies?.rcb_lang === 'bn' ? 'bn' : 'en');
 
   const proto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim() || req.protocol || 'http';
   const host = req.get('host') || `localhost:${PORT}`;

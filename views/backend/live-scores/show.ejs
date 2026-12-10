@@ -40,6 +40,21 @@
     sixes_short: t('site.admin.sixes_short'),
     tie: t('site.live_score.tie'),
     choose_side: t('site.live_score.choose_side'),
+    batting: t('site.live_score.batting'),
+    batter: t('site.scorecard.batter'),
+    r: t('site.scorecard.r'),
+    b: t('site.scorecard.b'),
+    fours: t('site.scorecard.fours'),
+    sixes: t('site.scorecard.sixes'),
+    sr: t('site.scorecard.sr'),
+    extras: t('site.scorecard.extras'),
+    total: t('site.scorecard.total'),
+    wickets: t('site.scorecard.wickets'),
+    overs_short: t('site.scorecard.overs_short'),
+    yet_to_bat: t('site.live_score.yet_to_bat'),
+    ov_unit: 'ov',
+    not_out: 'not out',
+    dismissal: 'out',
   };
 %>
 
@@ -57,6 +72,16 @@
             <a href="/live-score/<%= encodeURIComponent(routeKey) %>" target="_blank" class="lc-btn">
                 <i class="fas fa-external-link-alt"></i> <%= t('site.live_score.public_view') %>
             </a>
+            <form method="POST" action="/admin/live-scoring/<%= match.id %>/revert-upcoming" id="lcRevertForm" class="lc-inline-form" <%= (match.status === 'live' || snapshot.available) ? '' : 'hidden' %> data-confirm="<%= t('site.live_score.move_to_upcoming_confirm') %>">
+                <button type="submit" class="lc-btn warn">
+                    <i class="fas fa-undo-alt"></i> <%= t('site.live_score.move_to_upcoming') %>
+                </button>
+            </form>
+            <form method="POST" action="/admin/live-scoring/<%= match.id %>/delete" id="lcDeleteForm" class="lc-inline-form" <%= (match.status === 'live' || snapshot.available) ? '' : 'hidden' %> data-confirm="<%= t('site.live_score.delete_match_confirm') %>">
+                <button type="submit" class="lc-btn danger">
+                    <i class="fas fa-trash-alt"></i> <%= t('site.live_score.delete_match') %>
+                </button>
+            </form>
         </div>
     </div>
 
@@ -178,13 +203,19 @@
                                 <span><i class="fas fa-user"></i> <%= t('site.live_score.non_striker') %></span>
                                 <select name="non_striker_id" id="lcNonStrikerSelect"></select>
                             </label>
-                            <label class="lc-selection-field" id="lcBowlerField">
-                                <span><i class="fas fa-bowling-ball"></i> <%= t('site.live_score.bowler') %></span>
-                                <div class="lc-bowler-select-wrap">
-                                    <select name="bowler_id" id="lcBowlerSelect"></select>
-                                    <span class="lc-bowler-figures" id="lcBowlerFigures"></span>
+                            <div class="lc-selection-field" id="lcBowlerField">
+                                <label for="lcBowlerTrigger"><i class="fas fa-bowling-ball"></i> <%= t('site.live_score.bowler') %></label>
+                                <div class="lc-bowler-picker" id="lcBowlerPicker">
+                                    <select name="bowler_id" id="lcBowlerSelect" class="lc-bowler-native-select" tabindex="-1" aria-hidden="true"></select>
+                                    <button type="button" id="lcBowlerTrigger" class="lc-bowler-trigger" aria-haspopup="listbox" aria-expanded="false">
+                                        <span class="lc-bp-main">
+                                            <span class="lc-bp-name is-placeholder"><%= t('site.live_score.select_player') %></span>
+                                        </span>
+                                        <span class="lc-bp-caret"><i class="fas fa-chevron-down" aria-hidden="true"></i></span>
+                                    </button>
+                                    <div id="lcBowlerMenu" class="lc-bowler-menu" role="listbox" hidden></div>
                                 </div>
-                            </label>
+                            </div>
                             <button type="button" id="lcSwapStrikeBtn" class="lc-btn swap-strike">
                                 <i class="fas fa-exchange-alt"></i> <%= t('site.live_score.swap_strike') %>
                             </button>
@@ -279,27 +310,41 @@
                 </label>
             </section>
 
-            <!-- Bowlers Table -->
+            <!-- Bowler Overs & Batting Card -->
             <section class="lc-card lc-bowler-card">
-                <h2><i class="fas fa-bowling-ball"></i> <%= t('site.live_score.bowling_figures') %></h2>
-                <div class="lc-table-wrap">
-                    <table class="lc-stats-table">
-                        <thead>
-                            <tr>
-                                <th><%= t('site.live_score.bowler') %></th>
-                                <th><%= t('site.admin.overs_col') %></th>
-                                <th><%= t('site.admin.maidens_col') %></th>
-                                <th><%= t('site.admin.runs_short') %></th>
-                                <th><%= t('site.admin.wickets_col') %></th>
-                                <th><%= t('site.admin.wides_col') %></th>
-                                <th><%= t('site.admin.noballs_col') %></th>
-                                <th><%= t('site.live_score.economy') %></th>
-                            </tr>
-                        </thead>
-                        <tbody id="lcBowlersTbody">
-                            <tr><td colspan="8" class="lc-empty-row"><%= t('site.live_score.no_bowler_data') %></td></tr>
-                        </tbody>
-                    </table>
+                <div class="lc-card-tabs" role="tablist" aria-label="<%= t('site.live_score.bowling_figures') %>">
+                    <button type="button" class="lc-card-tab active" data-lc-stat-tab="lcBowlerPanel" role="tab" aria-selected="true">
+                        <i class="fas fa-bowling-ball"></i> <%= t('site.live_score.bowler_overs') %>
+                    </button>
+                    <button type="button" class="lc-card-tab" data-lc-stat-tab="lcBattingPanel" role="tab" aria-selected="false">
+                        <i class="fas fa-baseball-bat-ball"></i> <%= t('site.live_score.batting') %>
+                    </button>
+                </div>
+
+                <div class="lc-card-panel active" id="lcBowlerPanel" role="tabpanel">
+                    <div class="lc-table-wrap">
+                        <table class="lc-stats-table">
+                            <thead>
+                                <tr>
+                                    <th><%= t('site.live_score.bowler') %></th>
+                                    <th><%= t('site.admin.overs_col') %></th>
+                                    <th><%= t('site.admin.maidens_col') %></th>
+                                    <th><%= t('site.admin.runs_short') %></th>
+                                    <th><%= t('site.admin.wickets_col') %></th>
+                                    <th><%= t('site.admin.wides_col') %></th>
+                                    <th><%= t('site.admin.noballs_col') %></th>
+                                    <th><%= t('site.live_score.economy') %></th>
+                                </tr>
+                            </thead>
+                            <tbody id="lcBowlersTbody">
+                                <tr><td colspan="8" class="lc-empty-row"><%= t('site.live_score.no_bowler_data') %></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="lc-card-panel" id="lcBattingPanel" role="tabpanel" hidden>
+                    <div id="lcBattingScorecardWrap"></div>
                 </div>
             </section>
 
@@ -474,6 +519,14 @@
             .replace(/"/g, '&quot;');
     }
 
+    function renderAvatarHtml(player, fallbackName) {
+        if (player && player.photo) {
+            return '<img class="lc-player-avatar" src="' + esc(player.photo) + '" alt="' + esc(fallbackName || '') + '">';
+        }
+        var ch = String((player && player.name) || fallbackName || 'P').trim().slice(0, 1).toUpperCase() || 'P';
+        return '<span class="lc-player-avatar lc-player-avatar-fallback" aria-hidden="true">' + esc(ch) + '</span>';
+    }
+
     function populateSelect(selectEl, players, selectedId, disabledIds, hiddenIds, hideRole) {
         if (!selectEl) return;
         var disabledSet = new Set((disabledIds || []).map(Number));
@@ -488,6 +541,52 @@
             html += '<option value="' + id + '"' + sel + dis + '>' + esc(p.name) + role + '</option>';
         });
         selectEl.innerHTML = html;
+    }
+
+    function populateBowlerPicker(players, selectedId, disabledIds, bowlerStatsById) {
+        var selectEl = el('lcBowlerSelect');
+        var triggerEl = el('lcBowlerTrigger');
+        var menuEl = el('lcBowlerMenu');
+        if (!selectEl || !triggerEl || !menuEl) return;
+
+        var disabledSet = new Set((disabledIds || []).map(Number));
+        var selectedNum = selectedId ? Number(selectedId) : null;
+        var nativeHtml = '<option value="">' + esc(i18n.select_player) + '</option>';
+        var menuHtml = '';
+        var selectedPlayer = null;
+
+        players.forEach(function (p) {
+            var id = Number(p.id);
+            var stat = bowlerStatsById[id] || null;
+            var ovStr = stat ? (ballsToOvers(Number(stat.legal_balls || 0)) + ' ' + i18n.ov_unit) : '';
+            var leftText = p.name;
+            var isSel = selectedNum === id;
+            var isDis = disabledSet.has(id);
+            if (isSel) selectedPlayer = { player: p, leftText: leftText, ovStr: ovStr };
+
+            nativeHtml += '<option value="' + id + '"' + (isSel ? ' selected' : '') + (isDis ? ' disabled' : '') + '>' +
+                esc(leftText) + (ovStr ? ' : ' + esc(ovStr) : '') + '</option>';
+
+            menuHtml += '<button type="button" class="lc-bowler-opt' + (isSel ? ' is-selected' : '') + (isDis ? ' is-disabled' : '') +
+                '" role="option" aria-selected="' + (isSel ? 'true' : 'false') + '" data-value="' + id + '"' + (isDis ? ' disabled' : '') + '>' +
+                '<span class="lc-bp-name">' + esc(leftText) + '</span>' +
+                (ovStr ? '<span class="lc-bp-right">: ' + esc(ovStr) + '</span>' : '') +
+            '</button>';
+        });
+
+        selectEl.innerHTML = nativeHtml;
+        menuEl.innerHTML = menuHtml || '<div class="lc-bowler-empty">' + esc(i18n.select_player) + '</div>';
+
+        var triggerMain = triggerEl.querySelector('.lc-bp-main');
+        if (triggerMain) {
+            if (selectedPlayer) {
+                triggerMain.innerHTML =
+                    '<span class="lc-bp-name">' + esc(selectedPlayer.leftText) + '</span>' +
+                    (selectedPlayer.ovStr ? '<span class="lc-bp-right">: ' + esc(selectedPlayer.ovStr) + '</span>' : '');
+            } else {
+                triggerMain.innerHTML = '<span class="lc-bp-name is-placeholder">' + esc(i18n.select_player) + '</span>';
+            }
+        }
     }
 
     function chipClass(ball) {
@@ -568,6 +667,9 @@
 
     function render() {
         var snap = state.snapshot || { available: false };
+        var canManageLive = (state.match && state.match.status === 'live') || Boolean(snap && snap.available);
+        if (el('lcRevertForm')) el('lcRevertForm').hidden = !canManageLive;
+        if (el('lcDeleteForm')) el('lcDeleteForm').hidden = !canManageLive;
         el('lcSetupCard').hidden = Boolean(snap.available);
         el('lcMainWrap').hidden = !snap.available;
         if (!snap.available) return;
@@ -621,25 +723,42 @@
 
         // Player dropdowns
         var battingPool = getPlayersBySide(battingSide);
-        var bowlingPool = getPlayersBySide(bowlingSide);
+        var rawBowlingPool = getPlayersBySide(bowlingSide);
+        var bowlerOrderMap = {};
+        (curInn.bowlers || []).forEach(function (bw, idx) {
+            bowlerOrderMap[Number(bw.id)] = idx;
+        });
+        var bowlingPool = rawBowlingPool
+            .map(function (p, origIdx) { return { player: p, origIdx: origIdx }; })
+            .sort(function (a, b) {
+                var aId = Number(a.player.id);
+                var bId = Number(b.player.id);
+                var aHas = Object.prototype.hasOwnProperty.call(bowlerOrderMap, aId);
+                var bHas = Object.prototype.hasOwnProperty.call(bowlerOrderMap, bId);
+                if (aHas && bHas) return bowlerOrderMap[aId] - bowlerOrderMap[bId];
+                if (aHas) return -1;
+                if (bHas) return 1;
+                return a.origIdx - b.origIdx;
+            })
+            .map(function (entry) { return entry.player; });
         var outIds = (curInn.batters || []).filter(function (b) { return b.out; }).map(function (b) { return b.id; });
-        var hiddenStriker = current.non_striker_id ? [current.non_striker_id] : [];
-        var hiddenNonStriker = current.striker_id ? [current.striker_id] : [];
+        var hiddenStriker = outIds.concat(current.non_striker_id ? [current.non_striker_id] : []);
+        var hiddenNonStriker = outIds.concat(current.striker_id ? [current.striker_id] : []);
         var disabledBowler = curInn.previous_over_bowler_id ? [curInn.previous_over_bowler_id] : [];
 
-        populateSelect(el('lcStrikerSelect'), battingPool, current.striker_id, outIds, hiddenStriker, true);
-        populateSelect(el('lcNonStrikerSelect'), battingPool, current.non_striker_id, outIds, hiddenNonStriker, true);
-        populateSelect(el('lcBowlerSelect'), bowlingPool, current.bowler_id, disabledBowler, [], false);
+        populateSelect(el('lcStrikerSelect'), battingPool, current.striker_id, [], hiddenStriker, true);
+        populateSelect(el('lcNonStrikerSelect'), battingPool, current.non_striker_id, [], hiddenNonStriker, true);
+
+        var bowlerStatsById = {};
+        (curInn.bowlers || []).forEach(function (bw) {
+            bowlerStatsById[Number(bw.id)] = bw;
+        });
+        populateBowlerPicker(bowlingPool, current.bowler_id, disabledBowler, bowlerStatsById);
 
         el('lcStrikerField').classList.toggle('needs-attention', status === 'live' && !current.striker_id);
         el('lcNonStrikerField').classList.toggle('needs-attention', status === 'live' && !current.non_striker_id);
         el('lcBowlerField').classList.toggle('needs-attention', status === 'live' && !current.bowler_id);
         el('lcOverHint').hidden = !(status === 'live' && curInn.previous_over_bowler_id && !current.bowler_id);
-
-        var curBowlerStat = (curInn.bowlers || []).find(function (b) { return Number(b.id) === Number(current.bowler_id); });
-        el('lcBowlerFigures').textContent = curBowlerStat
-            ? (ballsToOvers(curBowlerStat.legal_balls) + '-' + curBowlerStat.runs + '-' + curBowlerStat.wickets)
-            : '';
 
         var playersReady = Boolean(current.striker_id && current.non_striker_id && current.bowler_id);
         el('lcPlayerSetupHint').hidden = !(status === 'live' && !playersReady);
@@ -666,7 +785,7 @@
                 var p = findPlayer(slot.id);
                 var st = batterMap[slot.id] || { runs: 0, balls: 0, fours: 0, sixes: 0 };
                 var sr = st.balls > 0 ? ((st.runs * 100) / st.balls).toFixed(1) : '0.0';
-                var avatar = p && p.photo ? '<img class="lc-player-avatar" src="' + esc(p.photo) + '" alt="">' : '';
+                var avatar = renderAvatarHtml(p, p ? p.name : 'Player');
                 creaseHtml += '<div class="lc-batter-item">' +
                     '<div class="lc-batter-stats-head">' +
                         '<span class="lc-batter-role">' + esc(slot.role) + '</span>' +
@@ -694,7 +813,7 @@
         }
         syncWicketFields(battingSide, current);
 
-        // Bowlers table
+        // Bowlers table (with photo beside bowler name)
         var bowlersTbody = el('lcBowlersTbody');
         if (!curInn.bowlers || !curInn.bowlers.length) {
             bowlersTbody.innerHTML = '<tr><td colspan="8" class="lc-empty-row">' + esc(i18n.no_bowler_data) + '</td></tr>';
@@ -704,7 +823,7 @@
                 var name = p ? p.name : ('Bowler #' + bw.id);
                 var star = Number(current.bowler_id) === Number(bw.id) ? ' *' : '';
                 return '<tr>' +
-                    '<td>' + esc(name) + star + '</td>' +
+                    '<td><div class="lc-player-name-cell">' + renderAvatarHtml(p, name) + '<span>' + esc(name) + star + '</span></div></td>' +
                     '<td>' + ballsToOvers(bw.legal_balls) + '</td>' +
                     '<td>' + bw.maidens + '</td>' +
                     '<td>' + bw.runs + '</td>' +
@@ -714,6 +833,90 @@
                     '<td>' + Number(bw.economy || 0).toFixed(2) + '</td>' +
                 '</tr>';
             }).join('');
+        }
+
+        // Batting scorecard tab (frontend innings-style)
+        var batWrap = el('lcBattingScorecardWrap');
+        if (batWrap) {
+            var battingTeamName = battingSide === 'opponent' ? state.oppName : state.rcbName;
+            var batEntries = (curInn.batters || []).slice();
+            var batEntryIds = new Set(batEntries.map(function (b) { return Number(b.id); }));
+            [current.striker_id, current.non_striker_id].forEach(function (cid) {
+                if (!cid) return;
+                var numCid = Number(cid);
+                if (!batEntryIds.has(numCid)) {
+                    batEntryIds.add(numCid);
+                    batEntries.push({
+                        id: numCid,
+                        runs: 0,
+                        balls: 0,
+                        fours: 0,
+                        sixes: 0,
+                        out: false,
+                        dismissal: i18n.not_out
+                    });
+                }
+            });
+            var exObj = curInn.extras || { total: 0, byes: 0, leg_byes: 0, wides: 0, no_balls: 0 };
+            var yetToBatList = battingPool.filter(function (p) { return !batEntryIds.has(Number(p.id)); });
+            var batRowsHtml = '';
+            if (!batEntries.length) {
+                batRowsHtml = '<div class="lc-bat-empty">' + esc(i18n.no_batters_selected) + '</div>';
+            } else {
+                batRowsHtml = batEntries.map(function (b) {
+                    var p = findPlayer(b.id);
+                    var bName = p ? p.name : ('Batter #' + b.id);
+                    var isOnStrike = current.striker_id && Number(current.striker_id) === Number(b.id) && !b.out;
+                    var srVal = Number(b.balls || 0) > 0 ? ((Number(b.runs || 0) * 100) / Number(b.balls || 0)).toFixed(2) : '0.00';
+                    var disText = b.dismissal || (b.out ? i18n.dismissal : i18n.not_out);
+                    return '<div class="lc-bat-row' + (isOnStrike ? ' is-striker' : '') + '">' +
+                        '<div class="lc-bat-player">' +
+                            renderAvatarHtml(p, bName) +
+                            '<div class="lc-bat-pinfo">' +
+                                '<span class="lc-bat-pname">' + esc(bName) + (isOnStrike ? ' *' : '') + '</span>' +
+                                '<span class="lc-bat-dismissal">' + esc(disText) + '</span>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="lc-bat-runs">' + Number(b.runs || 0) + '</div>' +
+                        '<div>' + Number(b.balls || 0) + '</div>' +
+                        '<div>' + Number(b.fours || 0) + '</div>' +
+                        '<div>' + Number(b.sixes || 0) + '</div>' +
+                        '<div>' + srVal + '</div>' +
+                    '</div>';
+                }).join('');
+            }
+            var ytbHtml = yetToBatList.length
+                ? '<div class="lc-bat-dnb"><span class="lc-bat-dnb-lbl">' + esc(i18n.yet_to_bat) + ':</span> <span>' +
+                    yetToBatList.map(function (p) { return esc(p.name); }).join(', ') + '</span></div>'
+                : '';
+
+            batWrap.innerHTML =
+                '<div class="lc-bat-card">' +
+                    '<div class="lc-bat-head">' +
+                        '<span class="lc-bat-team">' + esc(battingTeamName) + '</span>' +
+                        '<span class="lc-bat-score">' + curInn.runs + '-' + curInn.wickets + ' <span>(' + esc(curInn.overs || '0.0') + ' ' + esc(i18n.overs_short) + ')</span></span>' +
+                    '</div>' +
+                    '<div class="lc-bat-scroll">' +
+                        '<div class="lc-bat-cols">' +
+                            '<div>' + esc(i18n.batter) + '</div>' +
+                            '<div>' + esc(i18n.r) + '</div>' +
+                            '<div>' + esc(i18n.b) + '</div>' +
+                            '<div>' + esc(i18n.fours) + '</div>' +
+                            '<div>' + esc(i18n.sixes) + '</div>' +
+                            '<div>' + esc(i18n.sr) + '</div>' +
+                        '</div>' +
+                        batRowsHtml +
+                        '<div class="lc-bat-totalrow">' +
+                            '<span class="t-bold">' + esc(i18n.extras) + '</span>' +
+                            '<span class="t-muted"><strong>' + Number(exObj.total || 0) + '</strong> (b ' + Number(exObj.bye ?? exObj.byes ?? 0) + ', lb ' + Number(exObj.leg_bye ?? exObj.leg_byes ?? 0) + ', w ' + Number(exObj.wide ?? exObj.wides ?? 0) + ', nb ' + Number(exObj.no_ball ?? exObj.no_balls ?? 0) + ')</span>' +
+                        '</div>' +
+                        '<div class="lc-bat-totalrow">' +
+                            '<span class="t-bold">' + esc(i18n.total) + '</span>' +
+                            '<span class="t-muted"><strong>' + curInn.runs + '</strong> (' + curInn.wickets + ' ' + esc(i18n.wickets) + ', ' + esc(curInn.overs || '0.0') + ' ' + esc(i18n.overs_short) + ')</span>' +
+                        '</div>' +
+                        ytbHtml +
+                    '</div>' +
+                '</div>';
         }
 
         // Note & Finish card
@@ -801,6 +1004,64 @@
         });
     });
 
+    document.querySelectorAll('.lc-card-tab[data-lc-stat-tab]').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            var targetId = tab.getAttribute('data-lc-stat-tab');
+            document.querySelectorAll('.lc-card-tab[data-lc-stat-tab]').forEach(function (t) {
+                var active = t === tab;
+                t.classList.toggle('active', active);
+                t.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            ['lcBowlerPanel', 'lcBattingPanel'].forEach(function (pid) {
+                var p = el(pid);
+                if (!p) return;
+                var show = pid === targetId;
+                p.classList.toggle('active', show);
+                p.hidden = !show;
+            });
+        });
+    });
+
+    function closeBowlerMenu() {
+        var menu = el('lcBowlerMenu');
+        var trigger = el('lcBowlerTrigger');
+        if (menu) menu.hidden = true;
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    var bowlerTrigger = el('lcBowlerTrigger');
+    var bowlerMenu = el('lcBowlerMenu');
+    var bowlerPicker = el('lcBowlerPicker');
+    if (bowlerTrigger && bowlerMenu) {
+        bowlerTrigger.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var nextOpen = bowlerMenu.hidden;
+            bowlerMenu.hidden = !nextOpen;
+            bowlerTrigger.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        });
+        bowlerMenu.addEventListener('click', function (e) {
+            var opt = e.target.closest('.lc-bowler-opt');
+            if (!opt || opt.disabled) return;
+            var val = opt.getAttribute('data-value') || '';
+            var selectEl = el('lcBowlerSelect');
+            if (selectEl) selectEl.value = val;
+            closeBowlerMenu();
+            savePlayers();
+        });
+        document.addEventListener('click', function (e) {
+            if (bowlerPicker && !bowlerPicker.contains(e.target)) {
+                closeBowlerMenu();
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !bowlerMenu.hidden) {
+                closeBowlerMenu();
+                bowlerTrigger.focus();
+            }
+        });
+    }
+
     function syncBatterDropdownVisibility() {
         var snap = state.snapshot;
         if (!snap || !snap.available) return;
@@ -810,8 +1071,10 @@
         var outIds = (curInn.batters || []).filter(function (b) { return b.out; }).map(function (b) { return b.id; });
         var sVal = el('lcStrikerSelect').value ? Number(el('lcStrikerSelect').value) : null;
         var nsVal = el('lcNonStrikerSelect').value ? Number(el('lcNonStrikerSelect').value) : null;
-        populateSelect(el('lcStrikerSelect'), battingPool, sVal, outIds, nsVal ? [nsVal] : [], true);
-        populateSelect(el('lcNonStrikerSelect'), battingPool, nsVal, outIds, sVal ? [sVal] : [], true);
+        var hiddenS = outIds.concat(nsVal ? [nsVal] : []);
+        var hiddenNs = outIds.concat(sVal ? [sVal] : []);
+        populateSelect(el('lcStrikerSelect'), battingPool, sVal, [], hiddenS, true);
+        populateSelect(el('lcNonStrikerSelect'), battingPool, nsVal, [], hiddenNs, true);
     }
 
     function savePlayers() {
@@ -895,8 +1158,13 @@
     });
 
     el('lcUndoBtn').addEventListener('click', function () {
-        if (!window.confirm(i18n.undo_confirm)) return;
-        postJson('/undo', {});
+        var ask = typeof window.rcbConfirm === 'function'
+            ? window.rcbConfirm(i18n.undo_confirm)
+            : Promise.resolve(true);
+        ask.then(function (accepted) {
+            if (!accepted) return;
+            postJson('/undo', {});
+        });
     });
 
     el('lcSecondInningsBtn').addEventListener('click', function () {
@@ -926,11 +1194,16 @@
 
     el('lcFinishForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        if (!window.confirm(i18n.finish_confirm)) return;
-        postJson('/finish', {
-            winner_side: el('lcWinnerSelect').value,
-            player_of_match_id: el('lcPomSelect').value ? Number(el('lcPomSelect').value) : null,
-            result_text: el('lcResultTextInput').value || null
+        var ask = typeof window.rcbConfirm === 'function'
+            ? window.rcbConfirm(i18n.finish_confirm)
+            : Promise.resolve(true);
+        ask.then(function (accepted) {
+            if (!accepted) return;
+            postJson('/finish', {
+                winner_side: el('lcWinnerSelect').value,
+                player_of_match_id: el('lcPomSelect').value ? Number(el('lcPomSelect').value) : null,
+                result_text: el('lcResultTextInput').value || null
+            });
         });
     });
 

@@ -8,7 +8,8 @@
             if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
             var url = new URL(link.href, location.href);
             if (url.origin !== location.origin) return;
-            if (url.pathname.indexOf('/admin') === 0) return;
+            if (url.pathname.indexOf('/admin') === 0 || url.pathname === '/language') return;
+            if (url.searchParams.has('lang')) return;
             if (url.pathname === location.pathname && url.search === location.search) return;
             if (seen[url.href]) return;
             seen[url.href] = true;

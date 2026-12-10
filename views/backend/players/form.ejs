@@ -47,8 +47,10 @@
             <div class="apf-group">
                 <label><%= t('site.admin.team') %></label>
                 <select name="team_id">
+                    <option value="" <%= (isEdit && !player.team_id) ? 'selected' : '' %>>-- <%= t('site.admin.no_team') %> --</option>
                     <% for (const team of teams) { %>
-                        <option value="<%= team.id %>" <%= Number(player ? player.team_id : rcbId) === team.id ? 'selected' : '' %>><%= team.name %></option>
+                        <% const isTeamSel = isEdit ? (Number(player.team_id || 0) === team.id) : (Number(rcbId) === team.id); %>
+                        <option value="<%= team.id %>" <%= isTeamSel ? 'selected' : '' %>><%= team.name %></option>
                     <% } %>
                 </select>
             </div>

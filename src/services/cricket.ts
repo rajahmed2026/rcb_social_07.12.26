@@ -127,7 +127,7 @@ export interface LiveInningsSummary {
   legal_balls: number;
   overs: string;
   extras: { wide: number; no_ball: number; bye: number; leg_bye: number; total: number };
-  batters: Array<{ id: number; runs: number; balls: number; fours: number; sixes: number; out: boolean }>;
+  batters: Array<{ id: number; runs: number; balls: number; fours: number; sixes: number; out: boolean; dismissal: string }>;
   bowlers: Array<{
     id: number;
     runs: number;
@@ -162,12 +162,18 @@ export interface LiveInningsSummary {
   previous_over_bowler_id: number | null;
 }
 
-function summarizeDeliveries(deliveries: LiveScoreDeliveryRow[]): LiveInningsSummary {
+function summarizeDeliveries(
+  deliveries: LiveScoreDeliveryRow[],
+  playerNamesMap?: Map<number, { id: number; name: string }>,
+): LiveInningsSummary {
   let runs = 0;
   let wickets = 0;
   let legal_balls = 0;
   const extras: Record<string, number> = { wide: 0, no_ball: 0, bye: 0, leg_bye: 0, total: 0 };
-  const battersMap = new Map<number, { id: number; runs: number; balls: number; fours: number; sixes: number; out: boolean }>();
+  const battersMap = new Map<
+    number,
+    { id: number; runs: number; balls: number; fours: number; sixes: number; out: boolean; dismissal: string }
+  >();
   const bowlersMap = new Map<
     number,
     { id: number; runs: number; wickets: number; legal_balls: number; wides: number; no_balls: number; maidens: number; economy: number }
@@ -187,7 +193,11 @@ function summarizeDeliveries(deliveries: LiveScoreDeliveryRow[]): LiveInningsSum
   let partnershipRuns = 0;
   let partnershipBalls = 0;
 
-  for (const d of deliveries) {
+  const orderedDeliveries = [...deliveries].sort(
+    (a, b) => (a.sequence ?? a.id) - (b.sequence ?? b.id) || a.id - b.id,
+  );
+
+  for (const d of orderedDeliveries) {
     const isLegal = normalizeBool(d.legal_ball);
     const isWicket = normalizeBool(d.is_wicket);
     const overNumber = Math.floor(legal_balls / 6) + 1;
@@ -208,7 +218,7 @@ function summarizeDeliveries(deliveries: LiveScoreDeliveryRow[]): LiveInningsSum
     if (strikerId) {
       let b = battersMap.get(strikerId);
       if (!b) {
-        b = { id: strikerId, runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
+        b = { id: strikerId, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, dismissal: 'not out' };
         battersMap.set(strikerId, b);
       }
       b.runs += batterRuns;
@@ -259,8 +269,23 @@ function summarizeDeliveries(deliveries: LiveScoreDeliveryRow[]): LiveInningsSum
       wickets++;
       partnershipRuns = 0;
       partnershipBalls = 0;
-      if (d.dismissed_player_id && battersMap.has(d.dismissed_player_id)) {
-        battersMap.get(d.dismissed_player_id)!.out = true;
+      const dismissalText = formatLiveDismissal(d, playerNamesMap ?? store.playersById);
+      if (d.dismissed_player_id) {
+        if (battersMap.has(d.dismissed_player_id)) {
+          const dismissedBatter = battersMap.get(d.dismissed_player_id)!;
+          dismissedBatter.out = true;
+          dismissedBatter.dismissal = dismissalText;
+        } else {
+          battersMap.set(d.dismissed_player_id, {
+            id: d.dismissed_player_id,
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            out: true,
+            dismissal: dismissalText,
+          });
+        }
       }
       fall_of_wickets.push({
         runs,
@@ -275,7 +300,7 @@ function summarizeDeliveries(deliveries: LiveScoreDeliveryRow[]): LiveInningsSum
   const current_over = timeline.filter((item) => item.over_number === current_over_number);
   let previous_over_bowler_id: number | null = null;
   if (current_over_number > 1 && current_over.length === 0) {
-    const lastLegal = [...deliveries].reverse().find((d) => normalizeBool(d.legal_ball));
+    const lastLegal = [...orderedDeliveries].reverse().find((d) => normalizeBool(d.legal_ball));
     previous_over_bowler_id = lastLegal?.bowler_id ?? null;
   }
 
@@ -336,7 +361,11 @@ function overSummaries(
   const inningsTotals = new Map<number, { runs: number; wickets: number }>();
   const legalBalls = new Map<number, number>();
 
-  for (const d of deliveries) {
+  const orderedDeliveries = [...deliveries].sort(
+    (a, b) => a.innings_number - b.innings_number || (a.sequence ?? a.id) - (b.sequence ?? b.id) || a.id - b.id,
+  );
+
+  for (const d of orderedDeliveries) {
     const inningsNumber = Number(d.innings_number);
     const prevLegal = legalBalls.get(inningsNumber) ?? 0;
     const overNumber = Math.floor(prevLegal / 6) + 1;
@@ -424,11 +453,6 @@ export function buildLiveSnapshot(match: MatchRow, locale: Locale): LiveSnapshot
   if (!session) return { available: false };
 
   const deliveries = store.liveDeliveriesByMatch.get(match.id) ?? [];
-  const innings: Record<number, LiveInningsSummary> = {
-    1: summarizeDeliveries(deliveries.filter((d) => d.innings_number === 1)),
-    2: summarizeDeliveries(deliveries.filter((d) => d.innings_number === 2)),
-  };
-
   const idSet = new Set<number>();
   for (const id of [session.striker_id, session.non_striker_id, session.bowler_id, session.toss_winner_id]) {
     if (id) idSet.add(id);
@@ -440,15 +464,22 @@ export function buildLiveSnapshot(match: MatchRow, locale: Locale): LiveSnapshot
   }
 
   const playerNames = new Map<number, string>();
+  const playerObjectsMap = new Map<number, { id: number; name: string }>();
   const playersObj: Record<number, { id: number; name: string; photo: string }> = {};
   for (const id of idSet) {
     const p = store.playersById.get(id);
     if (p) {
       const displayName = store.getPlayerDisplayName(p, locale);
       playerNames.set(id, displayName);
+      playerObjectsMap.set(id, { id, name: displayName });
       playersObj[id] = { id, name: displayName, photo: store.getPlayerPhotoUrl(p) };
     }
   }
+
+  const innings: Record<number, LiveInningsSummary> = {
+    1: summarizeDeliveries(deliveries.filter((d) => d.innings_number === 1), playerObjectsMap),
+    2: summarizeDeliveries(deliveries.filter((d) => d.innings_number === 2), playerObjectsMap),
+  };
 
   const oppFirst = session.first_innings_side === 'rcb' ? 'opponent' : 'rcb';
   const winner_side =
@@ -1387,8 +1418,22 @@ export function buildTeamLeaders(players: PlayerRow[]) {
   return leaders;
 }
 
+function matchTimestamp(m: MatchRow): number {
+  const raw = String(m.match_date ?? '').trim();
+  if (!raw) return 0;
+  const parsed = Date.parse(raw.includes('T') ? raw : raw.replace(' ', 'T'));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function buildRecords(locale: Locale) {
-  const completed = getMatchesByStatus('completed');
+  const completed = [...getMatchesByStatus('completed')].sort((a, b) => {
+    const timeDiff = matchTimestamp(b) - matchTimestamp(a);
+    if (timeDiff !== 0) return timeDiff;
+    const numDiff = (b.match_number ?? 0) - (a.match_number ?? 0);
+    if (numDiff !== 0) return numDiff;
+    return b.id - a.id;
+  });
+
   const oppIds = [...new Set(completed.map((m) => m.opponent_team_id).filter((id): id is number => id != null))];
   const opponents = oppIds.map((oppId) => {
     const team = store.teamsById.get(oppId);
@@ -1414,8 +1459,6 @@ export function buildRecords(locale: Locale) {
       matches: oppMatches.slice(0, 5),
     };
   });
-
-  opponents.sort((a, b) => b.played - a.played);
 
   const totalMatches = opponents.reduce((s, o) => s + o.played, 0);
   const totalWins = opponents.reduce((s, o) => s + o.won, 0);

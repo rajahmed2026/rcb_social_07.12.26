@@ -84,6 +84,20 @@
                             <i class="fas fa-broadcast-tower"></i>
                             <%= isLive ? t('site.live_score.continue_scoring') : t('site.live_score.open_console') %>
                         </a>
+                        <% if (isLive) { %>
+                            <form method="POST" action="/admin/live-scoring/<%= match.id %>/revert-upcoming" class="li-inline-form" data-confirm="<%= t('site.live_score.move_to_upcoming_confirm') %>">
+                                <button type="submit" class="li-btn warn">
+                                    <i class="fas fa-undo-alt"></i>
+                                    <%= t('site.live_score.move_to_upcoming') %>
+                                </button>
+                            </form>
+                            <form method="POST" action="/admin/live-scoring/<%= match.id %>/delete" class="li-inline-form" data-confirm="<%= t('site.live_score.delete_match_confirm') %>">
+                                <button type="submit" class="li-btn danger">
+                                    <i class="fas fa-trash-alt"></i>
+                                    <%= t('site.live_score.delete_match') %>
+                                </button>
+                            </form>
+                        <% } %>
                     </div>
                 </article>
             <% } %>
