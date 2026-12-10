@@ -1243,14 +1243,14 @@ router.get('/live-scoring', (req, res) => {
 function buildLiveConsolePayload(matchId: number) {
   const match = store.matchesById.get(matchId);
   if (!match) return null;
-  const rcbPlayers = store.getMatchSidePlayers(matchId, 'rcb').map((p) => ({
+  const rcbPlayers = store.getMatchSidePlayers(matchId, 'rcb', true).map((p) => ({
     id: p.id,
     name: p.name,
     role: p.role || '',
     photo: store.getPlayerPhotoUrl(p),
     team_id: p.team_id,
   }));
-  const opponentPlayers = store.getMatchSidePlayers(matchId, 'opponent').map((p) => ({
+  const opponentPlayers = store.getMatchSidePlayers(matchId, 'opponent', true).map((p) => ({
     id: p.id,
     name: p.name,
     role: p.role || '',

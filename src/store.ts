@@ -1564,11 +1564,11 @@ export class MemoryStore {
   }
 
   // ===== Live Scoring Console Mutations =====
-  getMatchSidePlayers(matchId: number, side: 'rcb' | 'opponent'): PlayerRow[] {
+  getMatchSidePlayers(matchId: number, side: 'rcb' | 'opponent', squadOnly = false): PlayerRow[] {
     const match = this.matchesById.get(matchId);
     const split = this.getMatchSquadSplit(matchId);
     const squadPlayers = (side === 'rcb' ? split.rcb : split.opponent).map((s) => s.player);
-    if (squadPlayers.length > 0) return squadPlayers;
+    if (squadPlayers.length > 0 || squadOnly) return squadPlayers;
 
     const rcbId = this.rcbTeam?.id ?? 1;
     const targetTeamId = side === 'rcb' ? rcbId : (match?.opponent_team_id ?? null);
@@ -1767,6 +1767,26 @@ export class MemoryStore {
     const striker = input.striker_id ? Number(input.striker_id) : null;
     const nonStriker = input.non_striker_id ? Number(input.non_striker_id) : null;
     const bowler = input.bowler_id ? Number(input.bowler_id) : null;
+
+    const battingSide: 'rcb' | 'opponent' = session.batting_side === 'opponent' ? 'opponent' : 'rcb';
+    const bowlingSide: 'rcb' | 'opponent' = battingSide === 'rcb' ? 'opponent' : 'rcb';
+    const battingSquad = this.getMatchSidePlayers(matchId, battingSide, true);
+    const bowlingSquad = this.getMatchSidePlayers(matchId, bowlingSide, true);
+    const battingSquadIds = new Set(battingSquad.map((p) => p.id));
+    const bowlingSquadIds = new Set(bowlingSquad.map((p) => p.id));
+
+    if ((striker || nonStriker) && battingSquad.length === 0) {
+      return { ok: false, message: 'No squad is selected for the batting team. Please select the squad first.' };
+    }
+    if (bowler && bowlingSquad.length === 0) {
+      return { ok: false, message: 'No squad is selected for the bowling team. Please select the squad first.' };
+    }
+    if ((striker && !battingSquadIds.has(striker)) || (nonStriker && !battingSquadIds.has(nonStriker))) {
+      return { ok: false, message: 'Selected batters must belong to the match squad.' };
+    }
+    if (bowler && !bowlingSquadIds.has(bowler)) {
+      return { ok: false, message: 'Selected bowler must belong to the match squad.' };
+    }
 
     if (striker && nonStriker && striker === nonStriker) {
       return { ok: false, message: 'Striker and non-striker must be different players.' };

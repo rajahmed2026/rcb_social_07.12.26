@@ -609,7 +609,12 @@
     "moved_to_upcoming": "Match moved back to upcoming.",
     "delete_match": "Delete",
     "delete_match_confirm": "Are you sure you want to permanently delete this match?",
-    "yet_to_bat": "Yet to bat"
+    "yet_to_bat": "Yet to bat",
+    "squad_required_title": "Squad not selected",
+    "squad_required_both": "No squad has been selected for either team in this match. Please select the squad first so players appear here.",
+    "squad_required_team": "No squad is selected for :team. Please select the squad first so players appear in the list.",
+    "select_squad_btn": "Select Squad",
+    "no_squad_select_first": "Select squad first (no players)"
   },
   "admin": {
     "short_name_bn": "Short Name (Bangla)",

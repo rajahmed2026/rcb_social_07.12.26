@@ -52,6 +52,11 @@
     wickets: t('site.scorecard.wickets'),
     overs_short: t('site.scorecard.overs_short'),
     yet_to_bat: t('site.live_score.yet_to_bat'),
+    squad_required_title: t('site.live_score.squad_required_title'),
+    squad_required_both: t('site.live_score.squad_required_both'),
+    squad_required_team: t('site.live_score.squad_required_team'),
+    select_squad_btn: t('site.live_score.select_squad_btn'),
+    no_squad_select_first: t('site.live_score.no_squad_select_first'),
     ov_unit: 'ov',
     not_out: 'not out',
     dismissal: 'out',
@@ -90,6 +95,7 @@
     <!-- Setup Card (shown before live scoring starts) -->
     <section class="lc-card lc-setup-card" id="lcSetupCard" <%= snapshot.available ? 'hidden' : '' %>>
         <h2><i class="fas fa-sliders-h"></i> <%= t('site.live_score.setup_title') %></h2>
+        <div class="lc-squad-hint" id="lcSetupSquadHint" hidden></div>
         <form id="lcSetupForm" class="lc-setup-grid">
             <label>
                 <span><%= t('site.live_score.batting_first') %></span>
@@ -190,6 +196,7 @@
 
                 <section class="lc-card lc-players-card">
                     <form id="lcPlayersForm">
+                        <div class="lc-squad-hint" id="lcSquadHint" hidden></div>
                         <div class="lc-over-hint" id="lcOverHint" hidden>
                             <i class="fas fa-info-circle"></i>
                             <span><%= t('site.live_score.choose_next_bowler') %></span>
@@ -527,12 +534,53 @@
         return '<span class="lc-player-avatar lc-player-avatar-fallback" aria-hidden="true">' + esc(ch) + '</span>';
     }
 
-    function populateSelect(selectEl, players, selectedId, disabledIds, hiddenIds, hideRole) {
+    function buildSquadNoticeInfo() {
+        var hasRcb = (state.rcbPlayers || []).length > 0;
+        var hasOpp = (state.opponentPlayers || []).length > 0;
+        if (hasRcb && hasOpp) return null;
+        var matchId = state.match ? state.match.id : '';
+        if (!hasRcb && !hasOpp) {
+            return {
+                msg: i18n.squad_required_both,
+                href: '/admin/squads/' + encodeURIComponent(matchId) + '/edit'
+            };
+        }
+        var missingTeam = !hasRcb ? state.rcbName : state.oppName;
+        var missingSide = !hasRcb ? 'rcb' : 'opponent';
+        return {
+            msg: String(i18n.squad_required_team || '').replace(':team', missingTeam || ''),
+            href: '/admin/squads/' + encodeURIComponent(matchId) + '/edit?team=' + encodeURIComponent(missingSide)
+        };
+    }
+
+    function renderSquadBanner(bannerEl, info) {
+        if (!bannerEl) return;
+        if (!info) {
+            bannerEl.hidden = true;
+            bannerEl.innerHTML = '';
+            return;
+        }
+        bannerEl.hidden = false;
+        bannerEl.innerHTML =
+            '<div class="lc-squad-hint-icon"><i class="fas fa-users-slash" aria-hidden="true"></i></div>' +
+            '<div class="lc-squad-hint-body">' +
+                '<strong>' + esc(i18n.squad_required_title) + '</strong>' +
+                '<p>' + esc(info.msg) + '</p>' +
+            '</div>' +
+            '<a href="' + esc(info.href) + '" class="lc-btn lc-squad-hint-btn">' +
+                '<i class="fas fa-users-cog" aria-hidden="true"></i> ' + esc(i18n.select_squad_btn) +
+            '</a>';
+    }
+
+    function populateSelect(selectEl, players, selectedId, disabledIds, hiddenIds, hideRole, emptyLabel) {
         if (!selectEl) return;
         var disabledSet = new Set((disabledIds || []).map(Number));
         var hiddenSet = new Set((hiddenIds || []).map(Number));
-        var html = '<option value="">' + esc(i18n.select_player) + '</option>';
-        players.forEach(function (p) {
+        var placeholderText = (!players || !players.length)
+            ? (emptyLabel || i18n.select_player)
+            : i18n.select_player;
+        var html = '<option value="">' + esc(placeholderText) + '</option>';
+        (players || []).forEach(function (p) {
             var id = Number(p.id);
             if (hiddenSet.has(id) && (!selectedId || Number(selectedId) !== id)) return;
             var sel = selectedId && Number(selectedId) === id ? ' selected' : '';
@@ -543,19 +591,21 @@
         selectEl.innerHTML = html;
     }
 
-    function populateBowlerPicker(players, selectedId, disabledIds, bowlerStatsById) {
+    function populateBowlerPicker(players, selectedId, disabledIds, bowlerStatsById, bowlingSide) {
         var selectEl = el('lcBowlerSelect');
         var triggerEl = el('lcBowlerTrigger');
         var menuEl = el('lcBowlerMenu');
         if (!selectEl || !triggerEl || !menuEl) return;
 
+        var hasPlayers = Boolean(players && players.length);
+        var placeholderText = hasPlayers ? i18n.select_player : i18n.no_squad_select_first;
         var disabledSet = new Set((disabledIds || []).map(Number));
         var selectedNum = selectedId ? Number(selectedId) : null;
-        var nativeHtml = '<option value="">' + esc(i18n.select_player) + '</option>';
+        var nativeHtml = '<option value="">' + esc(placeholderText) + '</option>';
         var menuHtml = '';
         var selectedPlayer = null;
 
-        players.forEach(function (p) {
+        (players || []).forEach(function (p) {
             var id = Number(p.id);
             var stat = bowlerStatsById[id] || null;
             var ovStr = stat ? (ballsToOvers(Number(stat.legal_balls || 0)) + ' ' + i18n.ov_unit) : '';
@@ -575,7 +625,20 @@
         });
 
         selectEl.innerHTML = nativeHtml;
-        menuEl.innerHTML = menuHtml || '<div class="lc-bowler-empty">' + esc(i18n.select_player) + '</div>';
+        if (menuHtml) {
+            menuEl.innerHTML = menuHtml;
+        } else if (!hasPlayers) {
+            var squadHref = '/admin/squads/' + encodeURIComponent(state.match ? state.match.id : '') + '/edit?team=' + encodeURIComponent(bowlingSide || 'rcb');
+            menuEl.innerHTML =
+                '<div class="lc-bowler-empty-wrap">' +
+                    '<div class="lc-bowler-empty">' + esc(i18n.no_squad_select_first) + '</div>' +
+                    '<a href="' + esc(squadHref) + '" class="lc-bowler-squad-link">' +
+                        '<i class="fas fa-users-cog" aria-hidden="true"></i> ' + esc(i18n.select_squad_btn) +
+                    '</a>' +
+                '</div>';
+        } else {
+            menuEl.innerHTML = '<div class="lc-bowler-empty">' + esc(i18n.select_player) + '</div>';
+        }
 
         var triggerMain = triggerEl.querySelector('.lc-bp-main');
         if (triggerMain) {
@@ -584,7 +647,7 @@
                     '<span class="lc-bp-name">' + esc(selectedPlayer.leftText) + '</span>' +
                     (selectedPlayer.ovStr ? '<span class="lc-bp-right">: ' + esc(selectedPlayer.ovStr) + '</span>' : '');
             } else {
-                triggerMain.innerHTML = '<span class="lc-bp-name is-placeholder">' + esc(i18n.select_player) + '</span>';
+                triggerMain.innerHTML = '<span class="lc-bp-name is-placeholder">' + esc(placeholderText) + '</span>';
             }
         }
     }
@@ -667,6 +730,8 @@
 
     function render() {
         var snap = state.snapshot || { available: false };
+        var squadNotice = buildSquadNoticeInfo();
+        renderSquadBanner(el('lcSetupSquadHint'), squadNotice);
         var canManageLive = (state.match && state.match.status === 'live') || Boolean(snap && snap.available);
         if (el('lcRevertForm')) el('lcRevertForm').hidden = !canManageLive;
         if (el('lcDeleteForm')) el('lcDeleteForm').hidden = !canManageLive;
@@ -746,22 +811,24 @@
         var hiddenNonStriker = outIds.concat(current.striker_id ? [current.striker_id] : []);
         var disabledBowler = curInn.previous_over_bowler_id ? [curInn.previous_over_bowler_id] : [];
 
-        populateSelect(el('lcStrikerSelect'), battingPool, current.striker_id, [], hiddenStriker, true);
-        populateSelect(el('lcNonStrikerSelect'), battingPool, current.non_striker_id, [], hiddenNonStriker, true);
+        populateSelect(el('lcStrikerSelect'), battingPool, current.striker_id, [], hiddenStriker, true, i18n.no_squad_select_first);
+        populateSelect(el('lcNonStrikerSelect'), battingPool, current.non_striker_id, [], hiddenNonStriker, true, i18n.no_squad_select_first);
 
         var bowlerStatsById = {};
         (curInn.bowlers || []).forEach(function (bw) {
             bowlerStatsById[Number(bw.id)] = bw;
         });
-        populateBowlerPicker(bowlingPool, current.bowler_id, disabledBowler, bowlerStatsById);
+        populateBowlerPicker(bowlingPool, current.bowler_id, disabledBowler, bowlerStatsById, bowlingSide);
 
-        el('lcStrikerField').classList.toggle('needs-attention', status === 'live' && !current.striker_id);
-        el('lcNonStrikerField').classList.toggle('needs-attention', status === 'live' && !current.non_striker_id);
-        el('lcBowlerField').classList.toggle('needs-attention', status === 'live' && !current.bowler_id);
-        el('lcOverHint').hidden = !(status === 'live' && curInn.previous_over_bowler_id && !current.bowler_id);
+        renderSquadBanner(el('lcSquadHint'), squadNotice);
+
+        el('lcStrikerField').classList.toggle('needs-attention', status === 'live' && battingPool.length > 0 && !current.striker_id);
+        el('lcNonStrikerField').classList.toggle('needs-attention', status === 'live' && battingPool.length > 0 && !current.non_striker_id);
+        el('lcBowlerField').classList.toggle('needs-attention', status === 'live' && bowlingPool.length > 0 && !current.bowler_id);
+        el('lcOverHint').hidden = !(status === 'live' && bowlingPool.length > 0 && curInn.previous_over_bowler_id && !current.bowler_id);
 
         var playersReady = Boolean(current.striker_id && current.non_striker_id && current.bowler_id);
-        el('lcPlayerSetupHint').hidden = !(status === 'live' && !playersReady);
+        el('lcPlayerSetupHint').hidden = !(status === 'live' && !playersReady && battingPool.length > 0 && bowlingPool.length > 0);
 
         // Over & Recent strips
         var overRuns = (curInn.current_over || []).reduce(function (sum, d) { return sum + Number(d.runs || 0); }, 0);
@@ -1073,8 +1140,8 @@
         var nsVal = el('lcNonStrikerSelect').value ? Number(el('lcNonStrikerSelect').value) : null;
         var hiddenS = outIds.concat(nsVal ? [nsVal] : []);
         var hiddenNs = outIds.concat(sVal ? [sVal] : []);
-        populateSelect(el('lcStrikerSelect'), battingPool, sVal, [], hiddenS, true);
-        populateSelect(el('lcNonStrikerSelect'), battingPool, nsVal, [], hiddenNs, true);
+        populateSelect(el('lcStrikerSelect'), battingPool, sVal, [], hiddenS, true, i18n.no_squad_select_first);
+        populateSelect(el('lcNonStrikerSelect'), battingPool, nsVal, [], hiddenNs, true, i18n.no_squad_select_first);
     }
 
     function savePlayers() {
