@@ -1092,7 +1092,7 @@ INSERT INTO `matches` (`id`, `match_number`, `match_name`, `tournament_id`, `opp
 (67, 67, 'Friendly Cricket Match, v/s Dynamic Falcon, October-2026 (M-5)', 4, 'Dynamic Falcon', 'ডাইনামিক ফ্যালকন', 39, 'rcb', NULL, 'images/team/dynamic-falcon-logo-1775822828-4005.webp', 'Shyamoli Shishu Park Maath, Shyamoli, Dhaka', '2026-10-09 08:00:00', '08:00 AM', 'completed', 'T15', '214-7', '14', 25, '207-5', '14', 45, 'RCB won by 7 runs', 1, '<table class=\"table\">\n<tbody><tr><td><b style=\"background-color: rgb(255, 255, 255); color: rgb(8, 82, 148);\">\n<span style=\"font-family: Arial;\">Match Name</span></b></td>\n<td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n<td><span style=\"font-family: Arial;\">Friendly Cricket Match</span>\n</td></tr>\n\n<tr><td><b style=\"color: rgb(8, 82, 148);\">\n    <span style=\"font-family: Arial;\">Date &amp; Time</span></b></td><td style=\"text-align: center;\"><b>\n    <span style=\"font-family: Arial;\">:</span></b></td><td><span style=\"font-family: Arial;\">09/10/2026; Friday; 08:00 AM</span></td></tr>\n    \n    <tr>\n        <td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Venue</span></b></td><td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n        <td><font face=\"Arial\">Shyamoli Shishu Park Maath, Shyamoli, Dhaka</font></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Match Type</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n            <td><span style=\"font-family: Arial;\">Friendly 14 Overs Tape Tennis Cricket Match, 2026</span></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Over (s)</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td><td><span style=\"font-family: Arial;\">14 Overs</span></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-1 Name</span></b></td><td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n                <td><span style=\"font-family: Arial;\">Real Challenger Boys (RCB), Mirpur, Dhaka</span></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-2 Name</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td><td><font face=\"Arial\">Dynamic Falcon</font></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-1 Squad</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n            <td><p style=\"\" class=\"\"><b>Raj Ahmed (c),</b>&nbsp;Masum Rana Shamim, Sakiul Islam Remon, Sabbir Hossain Rabby, Safwan Ahmed Shorif, Tanver Ahmad, Fazle Rabbi Nayan, </p><p style=\"\" class=\"\">Safat Khan,&nbsp;<span style=\"font-size: 0.875rem;\">Siam Hossain,&nbsp;</span><span style=\"font-size: 0.875rem;\">Abdur Rahman Eimon, Anamul Haque Nayon,&nbsp;</span><span style=\"font-size: 0.875rem;\">Saidul Islam Babul</span></p></td></tr><tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-2 Squad</span></b></td><td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n            <td><p style=\"text-align: justify; \">Rony (c), Amzad, Hakim, Harun, Sakibul, Alamin, Yamin Ahmed Rifat, Ripon, S. Akash, Robin, Alamin-2</p></td></tr></tbody></table><p><br></p>', '2026-10-07 13:11:11', '2026-10-09 10:58:40', NULL, NULL, 1, 326),
 (68, 68, 'Cricket Match, v/s Shomser Hat Care Cricket, October-2026 (M-2)', 4, 'Shomser Hat Care Cricket', 'শমসের হাট কেয়ার ক্রিকেট', 40, 'rcb', NULL, NULL, 'Shyamoli Shishu Park Maath, Shyamoli, Dhaka', '2026-10-16 19:30:00', '07:30 PM', 'completed', 'T15', '110-10', '11.2', 8, '111-3', '7.4', 22, 'SHOMSER HAT CARE CRICKET won by 7 wickets', 0, '<table class=\"table\">\n<tbody><tr><td><b style=\"background-color: rgb(255, 255, 255); color: rgb(8, 82, 148);\">\n<span style=\"font-family: Arial;\">Match Name</span></b></td>\n<td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n<td><span style=\"font-family: Arial;\">Friendly Cricket Match</span>\n</td></tr>\n\n<tr><td><b style=\"color: rgb(8, 82, 148);\">\n    <span style=\"font-family: Arial;\">Date &amp; Time</span></b></td><td style=\"text-align: center;\"><b>\n    <span style=\"font-family: Arial;\">:</span></b></td><td><span style=\"font-family: Arial;\">16/10/2026; Friday; 08:00 AM</span></td></tr>\n    \n    <tr>\n        <td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Venue</span></b></td><td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n        <td><font face=\"Arial\">Shyamoli Shishu Park Maath, Shyamoli, Dhaka</font></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Match Type</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n            <td><span style=\"font-family: Arial;\">Friendly 14 Overs Tape Tennis Cricket Match, 2026</span></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Over (s)</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td><td><span style=\"font-family: Arial;\">14 Overs</span></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-1 Name</span></b></td><td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n                <td><span style=\"font-family: Arial;\">Real Challenger Boys (RCB), Mirpur, Dhaka</span></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-2 Name</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td><td><font face=\"Arial\">Shomser Hat Care Cricket</font></td></tr>\n        <tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-1 Squad</span></b></td>\n            <td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n            <td><p style=\"\" class=\"\"><b>Raj Ahmed (c),</b>&nbsp;Ebadul Sheikh, Sakiul Islam Remon, Amzad Hossen, Tanver Ahmad, Fazle Rabbi Nayan, Safwan Ahmed Shorif,</p><p style=\"\" class=\"\"><span style=\"font-size: 0.875rem;\">Siam Hossain,&nbsp;</span><span style=\"font-size: 0.875rem;\">Abdur Rahman Eimon, Marufuzzaman Sunny, Sojib Islam</span></p></td></tr><tr><td><b style=\"color: rgb(8, 82, 148);\"><span style=\"font-family: Arial;\">Team-2 Squad</span></b></td><td style=\"text-align: center;\"><b><span style=\"font-family: Arial;\">:</span></b></td>\n            <td><p style=\"text-align: justify; \"><b>Rony (c)</b>, Hakim, Harun, Sakibul, Alamin, Yamin Ahmed Rifat, Ripon, Konok, Saikat, Mohon, Shorif, SN Hakim</p></td></tr></tbody></table><p><br></p>', '2026-10-13 17:36:21', '2026-10-16 10:17:52', NULL, NULL, 40, 553),
 (76, 70, 'RCB vs Fahim XI (M-2); December-2026', 4, 'Fahim Xi', 'ফাহিম একাদশ', 42, 'opponent', 'FXi', 'images/user_profile.webp', 'Shyamoli Shishu Park Maath, Shyamoli, Dhaka', '2026-12-04 10:00:00', '10:00', 'completed', 'T15', '109-6', '12.0', 19, '108-8', '12.0', 36, 'Real Challenger Boys won by 4 wickets', 1, NULL, '2026-12-04 17:38:43', '2026-12-04 19:07:33', 1, 'bowl', 1, 60),
-(77, 71, 'Friendly Cricket Match v/s Nayapara Ekata Sporting Club, December-2026', 4, 'Nayapara Ekota Sporting Club', 'নয়াপাড়া একতা স্পোর্টিং ক্লাব', 43, 'rcb', 'NESC', 'uploads/teams/team_1796656995.jpg', 'Shyamoli Shishu Park Maath, Shyamoli, Dhaka', '2026-12-11 08:00:00', '08:00', 'upcoming', 'T15', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-07 21:32:35', '2026-12-07 21:32:35', NULL, NULL, NULL, NULL);
+(77, 71, 'test live match', 4, 'Dynamic Falcon', 'ডাইনামিক ফ্যালকন', 39, 'rcb', NULL, 'images/team/dynamic-falcon-logo-1775822828-4005.webp', 'Shyamoli Shishu Park Maath, Shyamoli, Dhaka', '2026-12-10 07:00:00', '07:00', 'upcoming', 'T15', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-10 09:26:14', '2026-12-10 09:26:14', NULL, NULL, NULL, NULL);
 
 -- --------------------------------------------------------
 
@@ -6539,26 +6539,7 @@ INSERT INTO `match_squad` (`id`, `match_id`, `player_id`, `squad_type`, `positio
 (6744, 76, 577, 'playing', 8, NOW(), NOW()),
 (6745, 76, 578, 'playing', 9, NOW(), NOW()),
 (6746, 76, 579, 'playing', 10, NOW(), NOW()),
-(6747, 76, 414, 'playing', 11, NOW(), NOW()),
-(6748, 77, 1, 'playing', 1, NOW(), NOW()),
-(6749, 77, 5, 'playing', 2, NOW(), NOW()),
-(6750, 77, 12, 'playing', 3, NOW(), NOW()),
-(6751, 77, 3, 'playing', 4, NOW(), NOW()),
-(6752, 77, 56, 'playing', 5, NOW(), NOW()),
-(6753, 77, 4, 'playing', 6, NOW(), NOW()),
-(6754, 77, 57, 'playing', 7, NOW(), NOW()),
-(6755, 77, 9, 'playing', 8, NOW(), NOW()),
-(6756, 77, 23, 'playing', 9, NOW(), NOW()),
-(6757, 77, 580, 'playing', 10, NOW(), NOW()),
-(6758, 77, 27, 'playing', 11, NOW(), NOW()),
-(6759, 77, 60, 'extra', 12, NOW(), NOW()),
-(6760, 77, 20, 'extra', 13, NOW(), NOW()),
-(6761, 77, 581, 'playing', 1, NOW(), NOW()),
-(6762, 77, 582, 'playing', 2, NOW(), NOW()),
-(6763, 77, 583, 'playing', 3, NOW(), NOW()),
-(6764, 77, 584, 'playing', 4, NOW(), NOW()),
-(6765, 77, 585, 'playing', 5, NOW(), NOW()),
-(6766, 77, 586, 'playing', 6, NOW(), NOW());
+(6747, 76, 414, 'playing', 11, NOW(), NOW());
 
 -- --------------------------------------------------------
 
@@ -7773,17 +7754,17 @@ INSERT INTO `tournament_teams` (`id`, `tournament_id`, `team_id`, `created_at`, 
 --
 
 CREATE TABLE `users` (
-  `id` bigint UNSIGNED NOT NULL,
+  `id` bigint NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email_verified_at` timestamp NULL DEFAULT NULL,
   `password` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `remember_token` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `role_id` bigint UNSIGNED DEFAULT NULL,
-  `manager_id` bigint UNSIGNED DEFAULT NULL,
+  `role_id` bigint DEFAULT NULL,
+  `manager_id` bigint DEFAULT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
   `avatar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -21,7 +21,23 @@ function sqlVal(v: string | number | null | undefined): string {
 
 function sqlDate(v: string | null | undefined): string {
   if (!v || String(v).trim() === '') return 'NULL';
-  return sqlVal(v);
+  let s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?/.test(s)) {
+    s = s.replace('T', ' ').replace(/\.\d+Z?$/i, '').replace(/Z$/i, '');
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s)) s += ':00';
+  }
+  return sqlVal(s);
+}
+
+function updateAutoIncrement(source: string, table: string, nextId: number): string {
+  const safeNext = Math.max(1, Math.floor(nextId));
+  const re = new RegExp(
+    `(ALTER TABLE \`${table}\`\\s+MODIFY \`id\` bigint NOT NULL AUTO_INCREMENT,\\s+AUTO_INCREMENT=)(\\d+)(;)`,
+  );
+  return source.replace(re, (_m, prefix, existing, suffix) => {
+    const target = Math.max(Number(existing) || 1, safeNext);
+    return `${prefix}${target}${suffix}`;
+  });
 }
 
 function buildInsertChunks(
@@ -361,22 +377,23 @@ export function buildUpdatedSqlDump(): string {
     '',
   ].join('\n');
 
+  const validUserIds = new Set(store.users.map((u) => u.id));
   const usersSection = [
     '-- Table structure for table `users`',
     '--',
     '',
     'CREATE TABLE `users` (',
-    '  `id` bigint UNSIGNED NOT NULL,',
+    '  `id` bigint NOT NULL,',
     '  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,',
     '  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,',
     '  `email_verified_at` timestamp NULL DEFAULT NULL,',
     '  `password` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,',
     '  `remember_token` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,',
-    '  `role_id` bigint UNSIGNED DEFAULT NULL,',
-    '  `manager_id` bigint UNSIGNED DEFAULT NULL,',
+    '  `role_id` bigint DEFAULT NULL,',
+    '  `manager_id` bigint DEFAULT NULL,',
     '  `is_active` tinyint(1) NOT NULL DEFAULT \'1\',',
-    '  `created_at` timestamp NULL DEFAULT NULL,',
-    '  `updated_at` timestamp NULL DEFAULT NULL,',
+    '  `created_at` datetime DEFAULT NULL,',
+    '  `updated_at` datetime DEFAULT NULL,',
     '  `avatar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL',
     ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;',
     '',
@@ -389,18 +406,21 @@ export function buildUpdatedSqlDump(): string {
       ['id', 'name', 'email', 'password', 'role_id', 'manager_id', 'is_active', 'created_at', 'updated_at', 'avatar'],
       [...store.users]
         .sort((a, b) => a.id - b.id)
-        .map((u) => `(${[
-          sqlVal(u.id),
-          sqlVal(u.name),
-          sqlVal(u.email),
-          sqlVal(u.password ?? null),
-          sqlVal(u.role_id ?? null),
-          sqlVal(u.manager_id ?? null),
-          sqlVal(u.is_active ? 1 : 0),
-          sqlDate(u.created_at ?? null),
-          sqlDate(u.updated_at ?? null),
-          sqlVal(u.avatar ?? null),
-        ].join(', ')})`),
+        .map((u) => {
+          const safeManagerId = u.manager_id && validUserIds.has(u.manager_id) && u.manager_id !== u.id ? u.manager_id : null;
+          return `(${[
+            sqlVal(u.id),
+            sqlVal(u.name),
+            sqlVal(u.email),
+            sqlVal(u.password ?? null),
+            sqlVal(u.role_id ?? null),
+            sqlVal(safeManagerId),
+            sqlVal(u.is_active ? 1 : 0),
+            sqlDate(u.created_at ?? null),
+            sqlDate(u.updated_at ?? null),
+            sqlVal(u.avatar ?? null),
+          ].join(', ')})`;
+        }),
       100,
     ),
     '',
@@ -468,6 +488,16 @@ export function buildUpdatedSqlDump(): string {
   output = replaceSqlSection(output, '-- Table structure for table `tournaments`', '-- Table structure for table `tournament_teams`', tournamentsSection);
   output = replaceSqlSection(output, '-- Table structure for table `tournament_teams`', '-- Table structure for table `users`', tournamentTeamsSection);
   output = replaceSqlSection(output, '-- Table structure for table `users`', '-- Table structure for table `user_permission`', usersSection);
+
+  const maxId = (rows: Array<{ id: number }>) => rows.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0) + 1;
+  output = updateAutoIncrement(output, 'matches', maxId(store.matches));
+  output = updateAutoIncrement(output, 'match_squad', maxId(store.matchSquads));
+  output = updateAutoIncrement(output, 'players', maxId(store.players));
+  output = updateAutoIncrement(output, 'site_settings', maxId(store.siteSettings));
+  output = updateAutoIncrement(output, 'tournaments', maxId(store.tournaments));
+  output = updateAutoIncrement(output, 'tournament_teams', maxId(store.tournamentTeams));
+  output = updateAutoIncrement(output, 'users', maxId(store.users));
+
   return output;
 }
 
